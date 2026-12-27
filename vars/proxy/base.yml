@@ -27,7 +27,7 @@ proxy_services:
       enabled: true
       url: "traefik.{{ domain }}"
       credentials: "{{ vault_traefik_credentials }}"
-    insecure_skip_verify: true
+    insecure_skip_verify: false   # all backends are plain http; enable only for self-signed https backends
     acme:
       email: "{{ vault_traefik_acme_email }}"
       server: "https://acme-v02.api.letsencrypt.org/directory"
@@ -40,4 +40,4 @@ proxy_services:
       disable_propagation_check: false
       resolvers:
         - '1.1.1.1:53'
-        - '1.0.0.0:53'
+        - '1.0.0.1:53'

@@ -13,6 +13,10 @@ entryPoints:
           scheme: https
   https:
     address: ":443"
+    # Security headers on every https router (defined in config.yml).
+    http:
+      middlewares:
+        - default-headers@file
 
 # Access log goes to stdout: Promtail already ships every container's stdout to
 # Loki, and Docker's json-file rotation caps it on disk.
@@ -29,7 +33,7 @@ accessLog:
       defaultMode: drop   # the *arr apps take ?apikey=... in the URL
 
 serversTransport:
-  insecureSkipVerify: {{ proxy_services.traefik.insecure_skip_verify | default('true') }}
+  insecureSkipVerify: {{ proxy_services.traefik.insecure_skip_verify | default(false) }}
 
 providers:
   docker:
