@@ -20,7 +20,8 @@
 New services need no backup config: anything under a stack directory is included.
 
 Failures (including S3) make the systemd unit fail. Check them with `make backup-status` /
-`make backup-logs`. Set `backup_gotify_enabled: true` to get a Gotify message on failure.
+`make backup-logs`. Failures also go to Gotify once `vault_gotify_alerts_token` (a Gotify
+application token) is in the vault; see `gotify_alerts_*` in `inventory/group_vars/all/vars.yml`.
 
 ## S3
 

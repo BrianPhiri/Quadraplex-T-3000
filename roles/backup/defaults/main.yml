@@ -23,11 +23,6 @@ backup_rclone_bin: >-
   -v {{ backup_base_dir }}:{{ backup_base_dir }}
   rclone/rclone:1.75.2
 
-# Backup notification settings
-backup_gotify_enabled: false
-backup_gotify_url: ""
-backup_gotify_token: ""
-
 # Each stack directory is archived whole (configs + data). Every SQLite DB inside
 # is found automatically and copied with `.backup`, so new services need no entry here.
 backup_stacks:

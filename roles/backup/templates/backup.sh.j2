@@ -13,10 +13,12 @@ FAILED=()
 
 log() { echo "[$(date '+%F %T')] $*"; }
 
+# Gotify alert (vars: gotify_alerts_*). Never fails the backup if Gotify is down.
 notify() {
-{% if backup_gotify_enabled %}
-  curl -s -X POST "{{ backup_gotify_url }}/message" -H "X-Gotify-Key: {{ backup_gotify_token }}" \
-    -F "title=$1" -F "message=$2" -F "priority=8" >/dev/null || true
+{% if gotify_alerts_token | default('') %}
+  curl -sS -f -m 15 -o /dev/null {{ ('--resolve ' ~ gotify_alerts_resolve) if gotify_alerts_resolve | default('') else '' }} -H "X-Gotify-Key: {{ gotify_alerts_token }}" \
+    --form-string "title=$1" --form-string "message=$2" --form-string "priority=8" \
+    "{{ gotify_alerts_url }}/message" || log "gotify notification failed"
 {% else %}
   :
 {% endif %}

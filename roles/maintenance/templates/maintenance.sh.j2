@@ -130,9 +130,11 @@ if [ "$count" -gt 0 ]; then
 else
   echo "  all checks passed"; status="✅ all checks passed"; prio=2
 fi
-{% if maintenance_gotify_enabled %}
-curl -s -m 15 -X POST "{{ maintenance_gotify_url }}/message?token={{ maintenance_gotify_token }}" \
-  -F "title=Homelab maintenance: $status" -F "message=$(printf '%s\n' "${WARNINGS[@]-all good}" | head -20)" \
-  -F "priority=$prio" >/dev/null || true
+{% if gotify_alerts_token | default('') %}
+# Gotify alert (vars: gotify_alerts_*); a Gotify outage never fails the run.
+curl -sS -f -m 15 -o /dev/null {{ ('--resolve ' ~ gotify_alerts_resolve) if gotify_alerts_resolve | default('') else '' }} -H "X-Gotify-Key: {{ gotify_alerts_token }}" \
+  --form-string "title=Homelab maintenance: $status" \
+  --form-string "message=$(printf '%s\n' "${WARNINGS[@]-all good}" | head -20)" \
+  --form-string "priority=$prio" "{{ gotify_alerts_url }}/message" || echo "  gotify notification failed"
 {% endif %}
 echo "  report: $REPORT"

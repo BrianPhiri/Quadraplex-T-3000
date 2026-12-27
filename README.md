@@ -230,7 +230,8 @@ on S3. See `docs/BACKUP.md`.
 
 A weekly `clamscan` (Wednesday 23:00 server time, from root's crontab) of the download directory,
 `/opt`, `/home`, `/root`, `/tmp`, `/var/tmp` and `/usr/local`; see `roles/clamav/defaults/main.yml`.
-Gotify is notified only on detections or scan errors, using the `backup_gotify_*` settings.
+Gotify is notified only on detections or scan errors, using the shared `gotify_alerts_*` settings
+(`inventory/group_vars/all/vars.yml`; off until `vault_gotify_alerts_token` is set).
 
 `make deploy-clamav TARGET=host` - Install ClamAV, the scan script and the cron job.
 `make clamav-scan TARGET=host` - Run the scan now.

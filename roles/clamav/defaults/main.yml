@@ -29,11 +29,6 @@ clamav_cron_minute: "0"
 clamav_cron_hour: "23"
 clamav_cron_weekday: "3"
 
-# Same Gotify app token as backups, if configured. Only detections and scan errors notify.
-clamav_gotify_enabled: "{{ backup_gotify_enabled | default(false) }}"
-clamav_gotify_url: "{{ backup_gotify_url | default('') }}"
-clamav_gotify_token: "{{ backup_gotify_token | default('') }}"
-
 # Log file location
 clamav_log_file: "/var/log/clamav/scan.log"
 clamav_log_dir: "/var/log/clamav"

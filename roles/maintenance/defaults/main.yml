@@ -14,8 +14,3 @@ maintenance_journal_max: 500M
 # Logins from anywhere else are flagged (LAN and NetBird ranges).
 maintenance_trusted_ssh_prefixes: ["192.168.100.", "100.80."]
 maintenance_expected_users: [root, brian, emmental]
-
-# Same Gotify app token as backups, if configured.
-maintenance_gotify_enabled: "{{ backup_gotify_enabled | default(false) }}"
-maintenance_gotify_url: "{{ backup_gotify_url | default('') }}"
-maintenance_gotify_token: "{{ backup_gotify_token | default('') }}"

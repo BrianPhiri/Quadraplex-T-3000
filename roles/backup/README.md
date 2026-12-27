@@ -12,4 +12,4 @@ or runs/restores on demand. See `docs/BACKUP.md` for how backups work and how to
 
 Key variables (`defaults/main.yml`, overridden in `inventory/group_vars/all/vars.yml`):
 `backup_base_dir`, `backup_retention_local`, `backup_retention_remote`, `backup_stacks`,
-`backup_excludes`, `backup_s3_*`, `backup_gotify_*`.
+`backup_excludes`, `backup_s3_*`; alerts use the shared `gotify_alerts_*`.

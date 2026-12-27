@@ -42,8 +42,12 @@ backup_s3_access_key: "{{ vault_backup_s3_access_key }}"
 backup_s3_secret_key: "{{ vault_backup_s3_secret_key }}"
 backup_s3_endpoint: "{{ vault_backup_s3_endpoint }}"
 
-# Backup notification settings (optional Gotify integration)
-backup_gotify_enabled: false
-backup_gotify_url: "http://localhost:8080"
-backup_gotify_token: "{{ vault_backup_gotify_token | default('') }}"
+# Gotify alerts from the host scripts: backup failures, ClamAV detections/errors and the
+# weekly maintenance summary. Off (no-op) until vault_gotify_alerts_token exists: a Gotify
+# *application* token (Gotify UI > Apps > Create Application).
+gotify_alerts_token: "{{ vault_gotify_alerts_token | default('') }}"
+gotify_alerts_url: "https://notify.{{ domain }}"
+# The host resolves *.{{ domain }} to a placeholder, so curl reaches Gotify through Traefik on
+# 127.0.0.1:443 (real cert, still verified). Empty = normal DNS.
+gotify_alerts_resolve: "notify.{{ domain }}:443:127.0.0.1"
 

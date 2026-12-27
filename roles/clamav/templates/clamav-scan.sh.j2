@@ -8,13 +8,10 @@ RECENT_DAYS={{ clamav_recent_days | default(7) | int }}
 # find -prune expression: the full-scan dirs (already covered) plus the explicit excludes.
 RECENT_PRUNE=({% for dir in clamav_scan_dirs + clamav_recent_exclude_dirs | default([]) %}{{ '-o ' if not loop.first }}-path {{ dir | quote }} {% endfor %})
 EXCLUDE_OPTS=({% for dir in clamav_exclude_dirs %}--exclude-dir={{ dir | quote }} {% endfor %})
-{% if clamav_gotify_enabled | bool %}
-GOTIFY_URL={{ clamav_gotify_url | quote }}
-GOTIFY_TOKEN={{ clamav_gotify_token | quote }}
-{% else %}
-GOTIFY_URL=""
-GOTIFY_TOKEN=""
-{% endif %}
+# Gotify alerts (vars: gotify_alerts_*); empty token = log only.
+GOTIFY_URL={{ gotify_alerts_url | default('') | quote }}
+GOTIFY_TOKEN={{ gotify_alerts_token | default('') | quote }}
+GOTIFY_RESOLVE=({{ ('--resolve ' ~ (gotify_alerts_resolve | quote)) if gotify_alerts_resolve | default('') else '' }})
 
 mkdir -p "$(dirname "$LOG_FILE")"
 log() { echo "$*" >> "$LOG_FILE"; }
@@ -27,7 +24,7 @@ notify() {
     log "Gotify not configured, notification not sent: $1"
     return 0
   fi
-  curl -sS -f -m 15 -o /dev/null -X POST "${GOTIFY_URL}/message" -H "X-Gotify-Key: ${GOTIFY_TOKEN}" \
+  curl -sS -f -m 15 -o /dev/null "${GOTIFY_RESOLVE[@]}" -X POST "${GOTIFY_URL}/message" -H "X-Gotify-Key: ${GOTIFY_TOKEN}" \
     --form-string "title=$1" --form-string "message=$2" --form-string "priority=$3" >> "$LOG_FILE" 2>&1 \
     || log "Gotify notification failed: $1"
 }

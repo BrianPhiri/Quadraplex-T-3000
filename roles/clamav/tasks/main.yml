@@ -84,6 +84,6 @@
       - "ClamAV has been configured successfully!"
       - "Cron schedule (minute hour weekday): {{ clamav_cron_minute }} {{ clamav_cron_hour }} {{ clamav_cron_weekday }}"
       - "Scanning: {{ clamav_scan_dirs | join(' ') }}"
-      - "Gotify notifications: {{ 'Enabled' if (clamav_gotify_enabled | bool) and clamav_gotify_url and clamav_gotify_token else 'DISABLED - detections are only logged (set backup_gotify_enabled/url and vault_backup_gotify_token)' }}"
+      - "Gotify notifications: {{ 'Enabled' if gotify_alerts_token | default('') else 'DISABLED - detections are only logged (add vault_gotify_alerts_token)' }}"
       - "Log file: {{ clamav_log_file }}"
       - "Manual test: /usr/local/bin/clamav-scan.sh"
