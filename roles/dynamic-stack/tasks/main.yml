@@ -14,6 +14,18 @@
     stack_config: "{{ stack }}"
     stack_path: "{{ stack_role_path }}"
 
+# Rendered into the stack .env by base-stack (templates/.env.j2); `services` is only the name list there.
+- name: Collect secrets of the enabled services for the stack .env
+  set_fact:
+    stack_env_secrets: "{{ enabled_services | map('extract', services) | selectattr('secrets', 'defined') | map(attribute='secrets') | combine }}"
+  no_log: true
+
+- name: Check secrets can be written single-quoted to .env
+  assert:
+    that: stack_env_secrets.values() | map('string') | select('search', "['\n\r]") | list | length == 0
+    fail_msg: "A secret holds a single quote or newline, which .env.j2 cannot render; change it in vault.yml"
+    quiet: true
+
 - name: Deploy {{ stack }} stack using common docker-stack role
   include_role:
     name: base-stack
@@ -21,6 +33,22 @@
     stack_config: "{{ stack }}"
     stack_systemd_template: "{{ stack_role_path }}/templates/systemd/stack.service.j2"
     services: "{{ enabled_services }}"
+
+# App configs holding API keys/passwords (services.<name>.secret_files, relative to config_path).
+# Only for apps running as the file owner (linuxserver PUID) or root, so they can still read them.
+- name: Check app config files holding secrets
+  stat:
+    path: "{{ stack.config_path }}/{{ item }}"
+  loop: "{{ enabled_services | map('extract', services) | selectattr('secret_files', 'defined') | map(attribute='secret_files') | flatten }}"
+  register: secret_files
+
+- name: Make app config files holding secrets owner-only
+  file:
+    path: "{{ item.stat.path }}"
+    mode: '0600'
+  loop: "{{ secret_files.results | selectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.stat.path }}"
 
 - name: App-owned ini settings
   include_tasks: app_ini.yml

@@ -17,3 +17,9 @@ Given a `services` dict (per-service `enabled`/`image`/`version`/`networks`/... 
 
 Adding a new service to a stack is normally just: add an entry under the stack's `base.yml`, and
 add a small `templates/services/<service>.yml.j2` compose fragment here — no task changes needed.
+
+Secrets never go into the compose file (it is 0644). Put them under the service's `secrets:` in
+`base.yml` (`ENV_NAME: "{{ vault_... }}"`, names unique per stack) and reference them in the
+fragment as `${ENV_NAME}`; they are written single-quoted to the stack's `.env` (0600, read by
+`docker compose` from the same directory). App config files that hold secrets can be listed in
+`secret_files:` (paths relative to `config_path`) to be kept at 0600.

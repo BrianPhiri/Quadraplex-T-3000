@@ -13,8 +13,8 @@ netmap:
     - PUID={{ stack_config.user_id }}
     - PGID={{ stack_config.group_id }}
     - TZ={{ stack_config.timezone }}
-    - SECRET_KEY={{ services.netmap.secret_key }}
-    - MASTER_KEY={{ services.netmap.master_key }}
+    - SECRET_KEY=${NETMAP_SECRET_KEY}
+    - MASTER_KEY=${NETMAP_MASTER_KEY}
     - SYSLOG_ENABLED=false
     - APP_PORT={{ services.netmap.app_port }}
 {% if services.netmap.traefik.enabled | default(false) %}

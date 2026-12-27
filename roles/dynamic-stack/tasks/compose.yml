@@ -74,9 +74,23 @@
   copy:
     content: "{{ compose_content | to_nice_yaml(indent=2, width=1000) }}"
     dest: "{{ stack_config.base_path }}/docker-compose.yml"
-    mode: '0644'
-    backup: yes
+    mode: '0644'  # no secrets in it: they are ${VAR}s from the 0600 .env
   register: compose_file_written
+
+# Left by the old `backup: yes` (and 644, from when the file held secrets)
+- name: Find old docker-compose backups
+  find:
+    paths: "{{ stack_config.base_path }}"
+    patterns: 'docker-compose.yml.*~'
+  register: compose_backups
+
+- name: Delete old docker-compose backups
+  file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ compose_backups.files }}"
+  loop_control:
+    label: "{{ item.path }}"
 
 - name: Display compose file location
   debug:

@@ -77,6 +77,7 @@ media_services:
       - traefik_net
   prowlarr:
     enabled: true
+    secret_files: [prowlarr/config.xml]  # hold API key / password: 0600 (container runs as the owner, PUID)
     version: "{{ media_stack.versions.prowlarr | default('latest') }}"
     networks:
       - traefik_net
@@ -88,6 +89,7 @@ media_services:
     disabled_indexers: [Torrent Downloads, Internet Archive]
   sonarr:
     enabled: true
+    secret_files: [sonarr/config.xml]  # hold API key / password: 0600 (container runs as the owner, PUID)
     version: "{{ media_stack.versions.sonarr | default('latest') }}"
     networks:
       - traefik_net
@@ -97,6 +99,7 @@ media_services:
       domain: "{{ domain }}"
   radarr:
     enabled: true
+    secret_files: [radarr/config.xml]  # hold API key / password: 0600 (container runs as the owner, PUID)
     version: "{{ media_stack.versions.radarr | default('latest') }}"
     networks:
       - traefik_net
@@ -157,6 +160,7 @@ media_services:
       domain: "{{ domain }}"
   qbittorrent:
     enabled: true
+    secret_files: [qbittorrent/qBittorrent/qBittorrent.conf]  # hold API key / password: 0600 (container runs as the owner, PUID)
     port: 8080
     peer_port: 6881
     version: "{{ media_stack.versions.qbittorrent | default('latest') }}"
@@ -240,7 +244,8 @@ media_services:
     db:
       name: "immich"
       user: "benjamin"
-      password: "{{ vault_immich_db_password | mandatory('vault_immich_db_password must be set in vault.yml before enabling immich') }}"
+    secrets:  # -> stack .env (0600), referenced as ${NAME} in the compose file
+      IMMICH_DB_PASSWORD: "{{ vault_immich_db_password | mandatory('vault_immich_db_password must be set in vault.yml before enabling immich') }}"
     dnss:
       - "{{ custom_dns | default('1.1.1.1') }}"
     networks:

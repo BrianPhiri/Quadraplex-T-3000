@@ -122,6 +122,7 @@ utility_services:
       domain: "{{ domain }}"
   homeassistant:
     enabled: true
+    secret_files: [homeassistant/secrets.yaml]  # 0600; HA runs as root
     # network_mode: host (template) for device discovery; Traefik reaches it on host :8123.
     # Reverse-proxy trust (X-Forwarded-For, 172.16.0.0/12) is set in the HA UI (Settings > System > Network);
     # since HA 2026.12 the http: YAML block is ignored.
@@ -233,7 +234,8 @@ utility_services:
     # reason (that role can't key off a per-service flag defined here - see
     # the comment in verify.yml).
     version: "{{ utility_stack.versions.searxng | default('latest') }}"
-    secret_key: "{{ vault_searxng_secret_key }}"
+    secrets:  # -> stack .env (0600), referenced as ${NAME} in the compose file
+      SEARXNG_SECRET_KEY: "{{ vault_searxng_secret_key }}"
     networks:
       - traefik_net
     traefik:
@@ -245,7 +247,8 @@ utility_services:
     # https://docs.kitchenowl.org/latest/self-hosting/ - single all-in-one image,
     # SQLite in /data. Ingredient parsing (LLM_MODEL etc.) deliberately not set up yet.
     version: "{{ utility_stack.versions.kitchenowl | default('v0.7.10') }}"
-    jwt_secret_key: "{{ vault_kitchenowl_jwt_secret_key }}"
+    secrets:
+      KITCHENOWL_JWT_SECRET_KEY: "{{ vault_kitchenowl_jwt_secret_key }}"
     networks:
       - traefik_net
     traefik:
@@ -267,10 +270,11 @@ utility_services:
     enabled: true
     version: "{{ utility_stack.versions.sparkyfitness | default('v1.12.1') }}"
     db_version: "{{ utility_stack.versions.sparkyfitness_db | default('18.3-alpine') }}"
-    db_password: "{{ vault_sparkyfitness_db_password }}"
-    app_db_password: "{{ vault_sparkyfitness_app_db_password }}"
-    api_encryption_key: "{{ vault_sparkyfitness_api_encryption_key }}"
-    better_auth_secret: "{{ vault_sparkyfitness_better_auth_secret }}"
+    secrets:
+      SPARKYFITNESS_DB_PASSWORD: "{{ vault_sparkyfitness_db_password }}"
+      SPARKYFITNESS_APP_DB_PASSWORD: "{{ vault_sparkyfitness_app_db_password }}"
+      SPARKYFITNESS_API_ENCRYPTION_KEY: "{{ vault_sparkyfitness_api_encryption_key }}"
+      SPARKYFITNESS_BETTER_AUTH_SECRET: "{{ vault_sparkyfitness_better_auth_secret }}"
     admin_email: "{{ vault_sparkyfitness_admin_email }}"
     disable_signup: "true"
     networks:
@@ -285,8 +289,9 @@ utility_services:
     # Host network + NET_RAW (template) for MAC discovery; syslog receiver off.
     version: "{{ utility_stack.versions.netmap | default('v1.8.3') }}"
     app_port: 8090
-    secret_key: "{{ vault_netmap_secret_key }}"
-    master_key: "{{ vault_netmap_master_key }}"
+    secrets:
+      NETMAP_SECRET_KEY: "{{ vault_netmap_secret_key }}"
+      NETMAP_MASTER_KEY: "{{ vault_netmap_master_key }}"
     traefik:
       enabled: true
       host: "netmap"

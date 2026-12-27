@@ -4,7 +4,7 @@ kitchenowl:
   restart: unless-stopped
   environment:
     - TZ={{ stack_config.timezone }}
-    - JWT_SECRET_KEY={{ services.kitchenowl.jwt_secret_key }}
+    - JWT_SECRET_KEY=${KITCHENOWL_JWT_SECRET_KEY}
   volumes:
     - {{ stack_config.data_path }}/kitchenowl:/data
 {% if services.kitchenowl.port is defined %}
