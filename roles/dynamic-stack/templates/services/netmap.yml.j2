@@ -9,6 +9,9 @@ netmap:
   cap_add:
     - NET_RAW
     - NET_BIND_SERVICE
+  # Discovery scans run `sudo nmap` (setuid sudo); the daemon-wide no-new-privileges blocks sudo.
+  security_opt:
+    - no-new-privileges=false
   environment:
     - PUID={{ stack_config.user_id }}
     - PGID={{ stack_config.group_id }}

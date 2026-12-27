@@ -27,10 +27,13 @@ docker_enable_ip_forward: true
 docker_enable_iptables: true
 docker_userland_proxy: true
 
-# DNS configuration
+# DNS for bridge-network containers (Docker's embedded DNS forwards to these, in order).
+# AdGuard (dns stack, host network) first so containers get its filtering/rewrites; a public
+# resolver second so containers still resolve while AdGuard is down or restarting. Trade-off:
+# a fallback can bypass AdGuard's blocking on timeouts (blocked names still get AdGuard's answer).
 docker_dns:
-  - "8.8.8.8"
-  - "8.8.4.4"
+  - "{{ custom_dns | default('192.168.100.26') }}"
+  - "1.1.1.1"
 
 # Registry configuration
 docker_registry_mirrors: []
@@ -51,7 +54,10 @@ docker_shutdown_timeout: 60
 # Advanced features
 docker_enable_live_restore: true
 docker_experimental_features: false
-docker_metrics_address: ""  # Set to "127.0.0.1:9323" to enable
+docker_metrics_address: ""  # Set to "127.0.0.1:9323" to enable (no longer forces experimental)
+# Containers can't gain privileges via setuid/file-capability binaries. Opt out per service
+# with `security_opt: [no-new-privileges=false]` (netalertx, netmap need it).
+docker_no_new_privileges: true
 
 # Network pools for swarm mode
 docker_default_address_pools:

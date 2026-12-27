@@ -76,9 +76,11 @@
 {% if docker_experimental_features %}
   "experimental": {{ docker_experimental_features | string | lower }},
 {% endif %}
-{% if docker_metrics_address is defined %}
+{% if docker_metrics_address | default('') | length > 0 %}
   "metrics-addr": "{{ docker_metrics_address }}",
-  "experimental": true,
+{% endif %}
+{% if docker_no_new_privileges | default(false) %}
+  "no-new-privileges": true,
 {% endif %}
   "shutdown-timeout": {{ docker_shutdown_timeout }}
 }

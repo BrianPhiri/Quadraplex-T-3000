@@ -17,6 +17,10 @@ netalertx:
     - CHOWN
     - SETUID
     - SETGID
+  # Runs as the stack user; arp-scan/nmap/python get NET_RAW from file capabilities, which the
+  # daemon-wide no-new-privileges would strip (arp-scan: "CAP_NET_RAW may be required").
+  security_opt:
+    - no-new-privileges=false
   environment:
     - TZ={{ stack_config.timezone }}
     # Run as the stack user so the data dir keeps the same owner as every other service
