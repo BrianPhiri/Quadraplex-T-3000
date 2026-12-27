@@ -177,6 +177,10 @@ media_services:
         Session\MaxActiveUploads: "1"
         Session\GlobalMaxRatio: "0"
         Session\ShareLimitAction: Stop
+        # Skip (priority "do not download") executable/script files in new torrents. Applies when a
+        # torrent is added; existing torrents keep their file priorities. QSettings list = ", ".
+        ExcludedFileNamesEnabled: "true"
+        Session\ExcludedFileNames: "*.exe, *.scr, *.bat, *.cmd, *.lnk, *.url, *.vbs, *.js, *.msi, *.ps1, *.com, *.pif, *.zipx"
       Preferences:
         Downloads\SavePath: /downloads/
         Downloads\TempPath: /downloads/incomplete/
