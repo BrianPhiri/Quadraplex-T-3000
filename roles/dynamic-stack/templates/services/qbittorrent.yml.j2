@@ -2,6 +2,7 @@ qbittorrent:
   image: lscr.io/linuxserver/qbittorrent:{{ services.qbittorrent.version }}
   container_name: qbittorrent
   restart: unless-stopped
+  mem_limit: {{ services.qbittorrent.mem_limit | default('4g') }}
   environment:
     - PUID={{ stack_config.user_id }}
     - PGID={{ stack_config.group_id }}

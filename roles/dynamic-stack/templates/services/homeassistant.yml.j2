@@ -2,6 +2,7 @@ homeassistant:
   image: homeassistant/home-assistant:{{ services.homeassistant.version }}
   container_name: homeassistant
   restart: unless-stopped
+  mem_limit: {{ services.homeassistant.mem_limit | default('2g') }}
   # Host networking for mDNS/SSDP device discovery; listens on host :8123. Traefik's docker
   # provider routes host-mode containers to the host IP, so the labels below still work.
   network_mode: host
