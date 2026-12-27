@@ -165,6 +165,9 @@ utility_services:
       SparkyFitness: "https://fitness.{{ domain }}/api/health"
       NetMap: "https://netmap.{{ domain }}/api/health"
       NetAlertX: "https://devices.{{ domain }}"
+    # Deleted from Kuma on deploy (by name), for monitors of apps that are gone
+    removed_monitors:
+      - Portracker   # ports.media.*, portracker removed
   filestash:
     enabled: false
     port: 8334

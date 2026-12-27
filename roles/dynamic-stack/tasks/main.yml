@@ -80,6 +80,7 @@
   vars:
     kuma_db: "{{ stack.data_path }}/uptime_kuma/kuma.db"
     monitors: "{{ services.uptime_kuma.monitors }}"
+    removed_monitors: "{{ services.uptime_kuma.removed_monitors | default([]) }}"
 
 - name: AdGuard Home settings
   include_tasks: adguard_home.yml
