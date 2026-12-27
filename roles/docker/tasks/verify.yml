@@ -1,11 +1,4 @@
 ---
-- name: Wait for Docker daemon to be ready
-  wait_for:
-    port: 2375
-    host: 127.0.0.1
-    timeout: 60
-  when: docker_daemon_port_enabled | default(false)
-
 - name: Verify Docker installation
   command: docker --version
   register: docker_version_check

@@ -30,4 +30,3 @@ docker_experimental_features: false
 
 # Service configuration
 docker_service_overrides: []
-docker_daemon_port_enabled: false
