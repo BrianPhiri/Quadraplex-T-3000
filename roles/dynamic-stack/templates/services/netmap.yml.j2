@@ -1,0 +1,41 @@
+netmap:
+  image: xoriin/netmap:{{ services.netmap.version }}
+  container_name: netmap
+  restart: unless-stopped
+  # Host networking so nmap sees ARP (MAC/vendor) on the LAN; listens on host :app_port
+  # (8080 is qBittorrent's). Traefik reaches host-mode containers via host.docker.internal.
+  network_mode: host
+  # NET_RAW for ICMP ping/traceroute/nmap, NET_BIND_SERVICE for DHCP checks on UDP 68 (per upstream README).
+  cap_add:
+    - NET_RAW
+    - NET_BIND_SERVICE
+  environment:
+    - PUID={{ stack_config.user_id }}
+    - PGID={{ stack_config.group_id }}
+    - TZ={{ stack_config.timezone }}
+    - SECRET_KEY={{ services.netmap.secret_key }}
+    - MASTER_KEY={{ services.netmap.master_key }}
+    - SYSLOG_ENABLED=false
+    - APP_PORT={{ services.netmap.app_port }}
+{% if services.netmap.traefik.enabled | default(false) %}
+    - APP_URL=https://{{ services.netmap.traefik.host }}.{{ services.netmap.traefik.domain }}
+    # 127.0.0.1 for the image's own HEALTHCHECK; Traefik reaches it from the docker bridge range
+    - TRUSTED_HOSTS=["{{ services.netmap.traefik.host }}.{{ services.netmap.traefik.domain }}","127.0.0.1","localhost"]
+    - CORS_ORIGINS=["https://{{ services.netmap.traefik.host }}.{{ services.netmap.traefik.domain }}"]
+    - TRUSTED_PROXY_IPS=["127.0.0.1","172.16.0.0/12"]
+{% endif %}
+  volumes:
+    - {{ stack_config.data_path }}/netmap:/app/data
+{% if services.netmap.traefik.enabled | default(false) %}
+  labels:
+    - traefik.enable=true
+    - traefik.http.routers.netmap.rule=Host(`{{ services.netmap.traefik.host }}.{{ services.netmap.traefik.domain }}`)
+    - traefik.http.routers.netmap.entrypoints=https
+    - traefik.http.routers.netmap.tls=true
+    - traefik.http.routers.netmap-http.rule=Host(`{{ services.netmap.traefik.host }}.{{ services.netmap.traefik.domain }}`)
+    - traefik.http.routers.netmap-http.entrypoints=http
+    - traefik.http.routers.netmap-http.middlewares=redirect-to-https
+    - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
+    - traefik.http.services.netmap.loadbalancer.server.port={{ services.netmap.app_port }}
+    - traefik.http.services.netmap.loadbalancer.server.scheme=http
+{% endif %}

@@ -26,6 +26,10 @@ services:
       - {{ proxy_stack.config_path }}/traefik/config.yml:/config.yml
     networks:
       - {{ proxy_stack.network_name }}
+    # Traefik routes host-network containers (homeassistant) to host.docker.internal; without
+    # this mapping it falls back to 127.0.0.1 (itself) and returns 502.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
     labels:
       - "traefik.enable=true"

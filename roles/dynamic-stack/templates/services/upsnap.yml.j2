@@ -1,0 +1,38 @@
+# https://github.com/seriousm4x/UpSnap - wake-on-LAN dashboard (PocketBase, data in pb_data).
+upsnap:
+  image: ghcr.io/seriousm4x/upsnap:{{ services.upsnap.version }}
+  container_name: upsnap
+  restart: unless-stopped
+  # Host networking is required for WOL magic packets (LAN broadcast); listens on host :listen_port
+  # (8090 is NetMap's). Traefik reaches host-mode containers via host.docker.internal.
+  network_mode: host
+  # Runs as the stack user, which owns the data dir (with cap_drop ALL, root can't write there).
+  # Pings are unprivileged (host allows it via net.ipv4.ping_group_range); WOL needs no root.
+  user: "{{ stack_config.user_id }}:{{ stack_config.group_id }}"
+  # NET_RAW for the nmap device scan (per upstream compose)
+  cap_drop:
+    - ALL
+  cap_add:
+    - NET_RAW
+  security_opt:
+    - no-new-privileges=true
+  environment:
+    - TZ={{ stack_config.timezone }}
+    - UPSNAP_HTTP_LISTEN=0.0.0.0:{{ services.upsnap.listen_port }}
+    - UPSNAP_SCAN_RANGE={{ services.upsnap.scan_range }}
+    - UPSNAP_PING_PRIVILEGED=false
+  volumes:
+    - {{ stack_config.data_path }}/upsnap:/app/pb_data
+{% if services.upsnap.traefik.enabled | default(false) %}
+  labels:
+    - traefik.enable=true
+    - traefik.http.routers.upsnap.rule=Host(`{{ services.upsnap.traefik.host }}.{{ services.upsnap.traefik.domain }}`)
+    - traefik.http.routers.upsnap.entrypoints=https
+    - traefik.http.routers.upsnap.tls=true
+    - traefik.http.routers.upsnap-http.rule=Host(`{{ services.upsnap.traefik.host }}.{{ services.upsnap.traefik.domain }}`)
+    - traefik.http.routers.upsnap-http.entrypoints=http
+    - traefik.http.routers.upsnap-http.middlewares=redirect-to-https
+    - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
+    - traefik.http.services.upsnap.loadbalancer.server.port={{ services.upsnap.listen_port }}
+    - traefik.http.services.upsnap.loadbalancer.server.scheme=http
+{% endif %}

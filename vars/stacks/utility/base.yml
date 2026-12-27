@@ -37,7 +37,7 @@ utility_stack:
     node_exporter: "v1.12.1"
     loki: "3.7.10"
     promtail: "3.6.11"
-    homeassistant: "stable"
+    homeassistant: "2026.12.0"
     pairdrop: "latest"
     mealie: "v3.31.0"
     syncthing: "v2.1.7-ls237"
@@ -45,6 +45,11 @@ utility_stack:
     searxng: "2026.11.18-b867c56a5"
     kitchenowl: "v0.8.1"
     gotify: "3.1.1"
+    opengym: "1.4.5"
+    sparkyfitness: "v1.12.1"
+    sparkyfitness_db: "18.3-alpine"
+    netmap: "v1.8.3"
+    upsnap: "5.7.7"
 
 
 # Service configuration
@@ -115,10 +120,13 @@ utility_services:
       host: "notify"
       domain: "{{ domain }}"
   homeassistant:
-    enabled: false
+    enabled: true
+    # network_mode: host (template) for device discovery; Traefik reaches it on host :8123.
+    # Reverse-proxy trust (X-Forwarded-For, 172.16.0.0/12) is set in the HA UI (Settings > System > Network);
+    # since HA 2026.12 the http: YAML block is ignored.
     version: "{{ utility_stack.versions.homeassistant | default('stable') }}"
-    networks:
-      - traefik_net
+    # Services HA integrates with, resolved to this host so they go through Traefik
+    extra_hosts: [sonarr, radarr, sync, uptime, notify, watch]
     traefik:
       enabled: true
       host: "home"
@@ -149,6 +157,11 @@ utility_services:
       Grafana: "https://grafana.{{ domain }}/api/health"
       Gotify: "https://notify.{{ domain }}/health"
       Mealie: "https://mealie.{{ domain }}/api/app/about"
+      UpSnap: "https://wake.{{ domain }}/api/health"
+      HomeAssistant: "https://home.{{ domain }}/manifest.json"
+      OpenGym: "https://gym.{{ domain }}/api/health"
+      SparkyFitness: "https://fitness.{{ domain }}/api/health"
+      NetMap: "https://netmap.{{ domain }}/api/health"
   filestash:
     enabled: false
     port: 8334
@@ -236,4 +249,53 @@ utility_services:
     traefik:
       enabled: true
       host: "kitchenowl"
+      domain: "{{ utility_stack.stack_domain }}"
+  opengym:
+    enabled: true
+    # Password sign-in on so accounts/tokens can be scripted; webhooks may target LAN receivers.
+    version: "{{ utility_stack.versions.opengym | default('1.4.5') }}"
+    invite_only: "1"
+    networks:
+      - traefik_net
+    traefik:
+      enabled: true
+      host: "gym"
+      domain: "{{ utility_stack.stack_domain }}"
+  sparkyfitness:
+    enabled: true
+    version: "{{ utility_stack.versions.sparkyfitness | default('v1.12.1') }}"
+    db_version: "{{ utility_stack.versions.sparkyfitness_db | default('18.3-alpine') }}"
+    db_password: "{{ vault_sparkyfitness_db_password }}"
+    app_db_password: "{{ vault_sparkyfitness_app_db_password }}"
+    api_encryption_key: "{{ vault_sparkyfitness_api_encryption_key }}"
+    better_auth_secret: "{{ vault_sparkyfitness_better_auth_secret }}"
+    admin_email: "{{ vault_sparkyfitness_admin_email }}"
+    disable_signup: "true"
+    networks:
+      - traefik_net
+    traefik:
+      enabled: true
+      host: "fitness"
+      domain: "{{ utility_stack.stack_domain }}"
+  netmap:
+    enabled: true
+    # https://github.com/xoriin/NetMap - all-in-one image (nginx + FastAPI + nmap), SQLite in /app/data.
+    # Host network + NET_RAW (template) for MAC discovery; syslog receiver off.
+    version: "{{ utility_stack.versions.netmap | default('v1.8.3') }}"
+    app_port: 8090
+    secret_key: "{{ vault_netmap_secret_key }}"
+    master_key: "{{ vault_netmap_master_key }}"
+    traefik:
+      enabled: true
+      host: "netmap"
+      domain: "{{ utility_stack.stack_domain }}"
+  upsnap:
+    enabled: true
+    # Wake-on-LAN only reaches PCs on the server's own LAN (broadcasts don't cross routers).
+    version: "{{ utility_stack.versions.upsnap | default('5.7.7') }}"
+    listen_port: 8091
+    scan_range: "192.168.100.0/24"
+    traefik:
+      enabled: true
+      host: "wake"
       domain: "{{ utility_stack.stack_domain }}"

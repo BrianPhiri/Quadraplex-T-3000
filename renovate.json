@@ -37,7 +37,7 @@
     },
     {
       "description": "linuxserver images: <app version>[ubuNNNN][_<libtorrent>]-ls<build>",
-      "matchDepNames": ["bazarr", "calibre", "freshrss", "heimdall", "homeassistant", "jellyfin", "kavita", "pairdrop", "prowlarr", "qbittorrent", "radarr", "sonarr", "syncthing"],
+      "matchDepNames": ["bazarr", "calibre", "freshrss", "heimdall", "jellyfin", "kavita", "pairdrop", "prowlarr", "qbittorrent", "radarr", "sonarr", "syncthing"],
       "overridePackageName": "lscr.io/linuxserver/{{depName}}"
     },
     { "matchDepNames": ["mylar"], "overridePackageName": "lscr.io/linuxserver/mylar3" },
@@ -53,10 +53,13 @@
     { "matchDepNames": ["glance"], "overridePackageName": "glanceapp/glance" },
     { "matchDepNames": ["gotify"], "overridePackageName": "gotify/server" },
     { "matchDepNames": ["grafana"], "overridePackageName": "grafana/grafana" },
+    { "matchDepNames": ["homeassistant"], "overridePackageName": "homeassistant/home-assistant" },
     { "matchDepNames": ["immich"], "overridePackageName": "ghcr.io/immich-app/immich-server" },
     { "matchDepNames": ["kitchenowl"], "overridePackageName": "tombursch/kitchenowl" },
     { "matchDepNames": ["loki"], "overridePackageName": "grafana/loki" },
+    { "matchDepNames": ["upsnap"], "overridePackageName": "ghcr.io/seriousm4x/upsnap" },
     { "matchDepNames": ["mealie"], "overridePackageName": "ghcr.io/mealie-recipes/mealie" },
+    { "matchDepNames": ["netmap"], "overridePackageName": "xoriin/netmap" },
     { "matchDepNames": ["node_exporter"], "overridePackageName": "prom/node-exporter" },
     { "matchDepNames": ["profilarr"], "overridePackageName": "ghcr.io/dictionarry-hub/profilarr" },
     { "matchDepNames": ["prometheus"], "overridePackageName": "prom/prometheus" },

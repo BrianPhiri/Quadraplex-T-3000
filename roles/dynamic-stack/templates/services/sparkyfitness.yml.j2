@@ -1,0 +1,89 @@
+# https://github.com/CodeWithCJ/SparkyFitness/blob/main/docker/docker-compose.prod.yml
+# Only the frontend is routed; its nginx proxies /api to sparkyfitness-server.
+{% set sf = services.sparkyfitness %}
+sparkyfitness-db:
+  image: docker.io/library/postgres:{{ sf.db_version }}
+  container_name: sparkyfitness-db
+  restart: unless-stopped
+  environment:
+    - POSTGRES_DB=sparkyfitness_db
+    - POSTGRES_USER=sparky
+    - POSTGRES_PASSWORD={{ sf.db_password }}
+  volumes:
+    - {{ stack_config.data_path }}/sparkyfitness/postgresql:/var/lib/postgresql
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U sparky -d sparkyfitness_db"]
+    interval: 10s
+    timeout: 5s
+    retries: 10
+    start_period: 30s
+{% if sf.networks is defined %}
+  networks:
+{% for network in sf.networks %}
+    - {{ network }}
+{% endfor %}
+{% endif %}
+
+sparkyfitness-server:
+  image: docker.io/codewithcj/sparkyfitness_server:{{ sf.version }}
+  container_name: sparkyfitness-server
+  restart: unless-stopped
+  depends_on:
+    sparkyfitness-db:
+      condition: service_healthy
+  environment:
+    - NODE_ENV=production
+    - TZ={{ stack_config.timezone }}
+    - SPARKY_FITNESS_LOG_LEVEL=ERROR
+    - SPARKY_FITNESS_DB_HOST=sparkyfitness-db
+    - SPARKY_FITNESS_DB_PORT=5432
+    - SPARKY_FITNESS_DB_NAME=sparkyfitness_db
+    - SPARKY_FITNESS_DB_USER=sparky
+    - SPARKY_FITNESS_DB_PASSWORD={{ sf.db_password }}
+    - SPARKY_FITNESS_APP_DB_PASSWORD={{ sf.app_db_password }}
+    - SPARKY_FITNESS_SERVER_PORT=3010
+    - SPARKY_FITNESS_FRONTEND_URL=https://{{ sf.traefik.host }}.{{ sf.traefik.domain }}
+    - SPARKY_FITNESS_API_ENCRYPTION_KEY={{ sf.api_encryption_key }}
+    - BETTER_AUTH_SECRET={{ sf.better_auth_secret }}
+    - SPARKY_FITNESS_DISABLE_SIGNUP={{ sf.disable_signup }}
+    - SPARKY_FITNESS_ADMIN_EMAIL={{ sf.admin_email }}
+    - SPARKY_FITNESS_TRUSTED_PROXY_HOPS=2
+  volumes:
+    - {{ stack_config.data_path }}/sparkyfitness/backup:/app/SparkyFitnessServer/backup
+    - {{ stack_config.data_path }}/sparkyfitness/uploads:/app/SparkyFitnessServer/uploads
+{% if sf.networks is defined %}
+  networks:
+{% for network in sf.networks %}
+    - {{ network }}
+{% endfor %}
+{% endif %}
+
+sparkyfitness-frontend:
+  image: docker.io/codewithcj/sparkyfitness:{{ sf.version }}
+  container_name: sparkyfitness-frontend
+  restart: unless-stopped
+  depends_on:
+    - sparkyfitness-server
+  environment:
+    - SPARKY_FITNESS_SERVER_HOST=sparkyfitness-server
+    - SPARKY_FITNESS_SERVER_PORT=3010
+    - SPARKY_FITNESS_TRUSTED_PROXY_HOPS=2
+{% if sf.traefik.enabled | default(false) %}
+  labels:
+    - traefik.enable=true
+    - traefik.http.routers.sparkyfitness.rule=Host(`{{ sf.traefik.host }}.{{ sf.traefik.domain }}`)
+    - traefik.http.routers.sparkyfitness.entrypoints=https
+    - traefik.http.routers.sparkyfitness.tls=true
+    - traefik.http.routers.sparkyfitness-http.rule=Host(`{{ sf.traefik.host }}.{{ sf.traefik.domain }}`)
+    - traefik.http.routers.sparkyfitness-http.entrypoints=http
+    - traefik.http.routers.sparkyfitness-http.middlewares=redirect-to-https
+    - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
+    - traefik.http.services.sparkyfitness.loadbalancer.server.port=80
+    - traefik.http.services.sparkyfitness.loadbalancer.server.scheme=http
+{% endif %}
+{% if sf.networks is defined %}
+  networks:
+{% for network in sf.networks %}
+    - {{ network }}
+{% endfor %}
+{% endif %}

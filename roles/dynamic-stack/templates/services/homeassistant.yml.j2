@@ -1,15 +1,20 @@
 homeassistant:
-  image: lscr.io/linuxserver/homeassistant:{{ services.homeassistant.version }}
+  image: homeassistant/home-assistant:{{ services.homeassistant.version }}
   container_name: homeassistant
+  restart: unless-stopped
+  # Host networking for mDNS/SSDP device discovery; listens on host :8123. Traefik's docker
+  # provider routes host-mode containers to the host IP, so the labels below still work.
+  network_mode: host
   environment:
-    - PUID={{ stack_config.user_id }}
-    - PGID={{ stack_config.group_id }}
     - TZ={{ stack_config.timezone }}
   volumes:
     - {{ stack_config.config_path }}/homeassistant:/config
-{% if services.homeassistant.port is defined %}
-  ports:
-    - "{{ services.homeassistant.port }}:8123"
+{% if services.homeassistant.extra_hosts is defined %}
+  # Public DNS points these names at a placeholder; reach them through Traefik on this host.
+  extra_hosts:
+{% for h in services.homeassistant.extra_hosts %}
+    - "{{ h }}.{{ services.homeassistant.traefik.domain }}:{{ ansible_default_ipv4.address }}"
+{% endfor %}
 {% endif %}
 {% if services.homeassistant.traefik.enabled | default(false) %}
   labels:
@@ -23,12 +28,6 @@ homeassistant:
     - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
     - traefik.http.services.homeassistant.loadbalancer.server.port=8123
     - traefik.http.services.homeassistant.loadbalancer.server.scheme=http
-{% endif %}
-{% if services.homeassistant.networks is defined %}
-  networks:
-{% for network in services.homeassistant.networks %}
-    - {{ network }}
-{% endfor %}
 {% endif %}
 {% if services.homeassistant.dnss is defined %}
   dns:
