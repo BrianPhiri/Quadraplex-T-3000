@@ -1,9 +1,0 @@
-# Off-site backup target. Kept out of hosts.yml so `hosts: all` playbooks never touch it;
-# only `make backup-offsite-setup` loads this file.
-all:
-  hosts:
-    hive:
-      ansible_host: 169.58.181.242
-      ansible_user: hive
-      ansible_ssh_private_key_file: ~/Documents/Personal/1-Projects/MyHive/.access/hive_ed25519
-      ansible_python_interpreter: /usr/bin/python3

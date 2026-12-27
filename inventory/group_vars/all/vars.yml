@@ -50,5 +50,3 @@ gotify_alerts_url: "https://notify.{{ domain }}"
 gotify_alerts_resolve: "notify.{{ domain }}:443:127.0.0.1"
 
 
-# SSH logins allowed on deborah (roles/hardening): you, plus the read-only off-site pull user.
-hardening_ssh_allow_users: ["{{ ansible_user }}", "backuppull"]
