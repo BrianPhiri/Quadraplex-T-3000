@@ -331,9 +331,9 @@ utility_services:
       domain: "{{ utility_stack.stack_domain }}"
   vaultwarden:
     enabled: true
-    # Password manager (Bitwarden-compatible). Turn signups off again after creating your account.
+    # Password manager (Bitwarden-compatible). Signups closed; set true briefly to add an account.
     version: "{{ utility_stack.versions.vaultwarden | default('1.38.0') }}"
-    signups_allowed: true
+    signups_allowed: false  # account created 2026-12-27
     traefik:
       enabled: true
       host: "vault"
