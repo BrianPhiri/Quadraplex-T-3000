@@ -1,0 +1,31 @@
+---
+- name: Read-only pull user
+  ansible.builtin.user:
+    name: "{{ backup_offsite_user }}"
+    system: true
+    shell: /bin/sh
+    password: "!"
+    create_home: true
+
+- name: Pull key, only from hive, forced to read-only rrsync of the backups
+  ansible.posix.authorized_key:
+    user: "{{ backup_offsite_user }}"
+    exclusive: true
+    key: "{{ hostvars['hive'].backup_offsite_key.public_key }}"
+    key_options: >-
+      from="{{ backup_offsite_puller_ip }}",restrict,command="sudo -n /usr/bin/rrsync -ro {{ backup_offsite_src_dir }}/"
+
+# Backups are root-only (0600 in a 0700 dir), so rrsync runs via sudo; it needs the client's rsync command.
+- name: Allow exactly that rrsync command as root
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/backuppull
+    mode: '0440'
+    validate: visudo -cf %s
+    content: |
+      Defaults!/usr/bin/rrsync env_keep += "SSH_ORIGINAL_COMMAND"
+      {{ backup_offsite_user }} ALL=(root) NOPASSWD: /usr/bin/rrsync -ro {{ backup_offsite_src_dir }}/
+
+- name: Host key for hive's known_hosts
+  ansible.builtin.slurp:
+    src: /etc/ssh/ssh_host_ed25519_key.pub
+  register: backup_offsite_hostkey

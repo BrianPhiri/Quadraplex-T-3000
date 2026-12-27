@@ -1,0 +1,26 @@
+vaultwarden:
+  image: vaultwarden/server:{{ services.vaultwarden.version }}
+  container_name: vaultwarden
+  restart: unless-stopped
+  user: "{{ stack_config.user_id }}:{{ stack_config.group_id }}"
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  environment:
+    - TZ={{ stack_config.timezone }}
+    - DOMAIN=https://{{ services.vaultwarden.traefik.host }}.{{ services.vaultwarden.traefik.domain }}
+    - ROCKET_PORT=8080
+    - SIGNUPS_ALLOWED={{ services.vaultwarden.signups_allowed | default(false) | string | lower }}
+    - INVITATIONS_ALLOWED=false
+    - SHOW_PASSWORD_HINT=false
+  volumes:
+    - {{ stack_config.data_path }}/vaultwarden:/data
+  labels:
+    - traefik.enable=true
+    - traefik.http.routers.vaultwarden.rule=Host(`{{ services.vaultwarden.traefik.host }}.{{ services.vaultwarden.traefik.domain }}`)
+    - traefik.http.routers.vaultwarden.entrypoints=https
+    - traefik.http.routers.vaultwarden.tls=true
+    - traefik.http.services.vaultwarden.loadbalancer.server.port=8080
+  networks:
+    - traefik_net

@@ -1,0 +1,20 @@
+---
+# hive pulls deborah's backups over NetBird. Needs inventory/offsite.yml (see make backup-offsite-setup)
+# and a NetBird policy hive -> deborah, TCP 22 (pull) and 443 (Gotify alerts).
+- name: Pull key on hive
+  hosts: hive
+  become: true
+  tasks:
+    - ansible.builtin.include_role: {name: backup_offsite, tasks_from: puller_key.yml}
+
+- name: Read-only pull user on deborah
+  hosts: home
+  become: true
+  tasks:
+    - ansible.builtin.include_role: {name: backup_offsite, tasks_from: source.yml}
+
+- name: Nightly pull on hive
+  hosts: hive
+  become: true
+  tasks:
+    - ansible.builtin.include_role: {name: backup_offsite, tasks_from: puller.yml}

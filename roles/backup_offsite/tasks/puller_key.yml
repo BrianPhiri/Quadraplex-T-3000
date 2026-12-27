@@ -1,0 +1,7 @@
+---
+- name: Pull key on hive
+  community.crypto.openssh_keypair:
+    path: /root/.ssh/deborah_pull
+    type: ed25519
+    comment: backuppull@hive
+  register: backup_offsite_key

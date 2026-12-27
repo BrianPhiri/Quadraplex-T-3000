@@ -47,6 +47,7 @@ utility_stack:
     netmap: "v1.8.3"
     upsnap: "5.7.7"
     netalertx: "26.12.0"
+    vaultwarden: "1.38.0"
 
 
 # Service configuration
@@ -161,6 +162,7 @@ utility_services:
       SparkyFitness: "https://fitness.{{ domain }}/api/health"
       NetMap: "https://netmap.{{ domain }}/api/health"
       NetAlertX: "https://devices.{{ domain }}"
+      Vaultwarden: "https://vault.{{ domain }}/alive"
     # Deleted from Kuma on deploy (by name), for monitors of apps that are gone
     removed_monitors:
       - Portracker   # ports.media.*, portracker removed
@@ -304,6 +306,15 @@ utility_services:
     traefik:
       enabled: true
       host: "wake"
+      domain: "{{ utility_stack.stack_domain }}"
+  vaultwarden:
+    enabled: true
+    # Password manager (Bitwarden-compatible). Turn signups off again after creating your account.
+    version: "{{ utility_stack.versions.vaultwarden | default('1.38.0') }}"
+    signups_allowed: true
+    traefik:
+      enabled: true
+      host: "vault"
       domain: "{{ utility_stack.stack_domain }}"
   netalertx:
     enabled: true

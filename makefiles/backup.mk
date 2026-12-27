@@ -38,3 +38,10 @@ restore-list: ## List backup archives (TARGET=host [STACK=media])
 
 s3-test: ## Test the S3 connection (TARGET=host)
 	ansible $(TARGET) $(ANSIBLE_OPTS) -b -m shell -a "docker run --rm -v /root/.config/rclone:/config/rclone rclone/rclone:1.75.2 lsd s3backup: 2>&1"
+
+.PHONY: backup-offsite-setup backup-offsite-pull
+backup-offsite-setup: ## Set up hive to pull a holding copy of deborah's backups on demand (then make hardening TARGET=home)
+	ansible-playbook playbooks/backup-offsite.yml -i inventory/hosts.yml -i inventory/offsite.yml
+
+backup-offsite-pull: ## Run the off-site pull on hive now and show the result
+	ansible hive -i inventory/offsite.yml -b -m shell -a 'systemctl start pull-deborah-backups.service; journalctl -u pull-deborah-backups -n 15 --no-pager; ls -la /srv/backups/deborah/*'
