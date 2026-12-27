@@ -1,0 +1,47 @@
+# https://github.com/netalertx/NetAlertX - network presence / new-device detection, data in /data.
+netalertx:
+  image: ghcr.io/netalertx/netalertx:{{ services.netalertx.version }}
+  container_name: netalertx
+  restart: unless-stopped
+  # Host networking for ARP scanning (MAC/vendor); listens on host :port. Traefik reaches
+  # host-mode containers via host.docker.internal. Upstream's ARP sysctls are left out:
+  # under host networking they would change the host's own ARP behaviour.
+  network_mode: host
+  read_only: true
+  cap_drop:
+    - ALL
+  cap_add:
+    - NET_ADMIN
+    - NET_RAW
+    - NET_BIND_SERVICE
+    - CHOWN
+    - SETUID
+    - SETGID
+  environment:
+    - TZ={{ stack_config.timezone }}
+    # Run as the stack user so the data dir keeps the same owner as every other service
+    - PUID={{ stack_config.user_id }}
+    - PGID={{ stack_config.group_id }}
+    - LISTEN_ADDR=0.0.0.0
+    - PORT={{ services.netalertx.port }}
+    - GRAPHQL_PORT={{ services.netalertx.graphql_port }}
+    - APP_CONF_OVERRIDE={"SCAN_SUBNETS":"['{{ services.netalertx.scan_subnet }} --interface={{ ansible_default_ipv4.interface }}']"}
+  volumes:
+    - {{ stack_config.data_path }}/netalertx:/data
+    - /etc/localtime:/etc/localtime:ro
+  tmpfs:
+    - "/tmp:uid={{ stack_config.user_id }},gid={{ stack_config.group_id }},mode=1700,rw,noexec,nosuid,nodev,async,noatime,nodiratime"
+  mem_limit: 2048m
+{% if services.netalertx.traefik.enabled | default(false) %}
+  labels:
+    - traefik.enable=true
+    - traefik.http.routers.netalertx.rule=Host(`{{ services.netalertx.traefik.host }}.{{ services.netalertx.traefik.domain }}`)
+    - traefik.http.routers.netalertx.entrypoints=https
+    - traefik.http.routers.netalertx.tls=true
+    - traefik.http.routers.netalertx-http.rule=Host(`{{ services.netalertx.traefik.host }}.{{ services.netalertx.traefik.domain }}`)
+    - traefik.http.routers.netalertx-http.entrypoints=http
+    - traefik.http.routers.netalertx-http.middlewares=redirect-to-https
+    - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
+    - traefik.http.services.netalertx.loadbalancer.server.port={{ services.netalertx.port }}
+    - traefik.http.services.netalertx.loadbalancer.server.scheme=http
+{% endif %}

@@ -50,6 +50,7 @@ utility_stack:
     sparkyfitness_db: "18.3-alpine"
     netmap: "v1.8.3"
     upsnap: "5.7.7"
+    netalertx: "26.12.0"
 
 
 # Service configuration
@@ -162,6 +163,7 @@ utility_services:
       OpenGym: "https://gym.{{ domain }}/api/health"
       SparkyFitness: "https://fitness.{{ domain }}/api/health"
       NetMap: "https://netmap.{{ domain }}/api/health"
+      NetAlertX: "https://devices.{{ domain }}"
   filestash:
     enabled: false
     port: 8334
@@ -298,4 +300,15 @@ utility_services:
     traefik:
       enabled: true
       host: "wake"
+      domain: "{{ utility_stack.stack_domain }}"
+  netalertx:
+    enabled: true
+    # Watches the LAN for devices (vendor, type, new-device alerts); only the server's own subnet is reachable.
+    version: "{{ utility_stack.versions.netalertx | default('26.12.0') }}"
+    port: 20211
+    graphql_port: 20212
+    scan_subnet: "192.168.100.0/24"
+    traefik:
+      enabled: true
+      host: "devices"
       domain: "{{ utility_stack.stack_domain }}"

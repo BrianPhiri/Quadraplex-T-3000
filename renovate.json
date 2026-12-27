@@ -59,6 +59,7 @@
     { "matchDepNames": ["loki"], "overridePackageName": "grafana/loki" },
     { "matchDepNames": ["upsnap"], "overridePackageName": "ghcr.io/seriousm4x/upsnap" },
     { "matchDepNames": ["mealie"], "overridePackageName": "ghcr.io/mealie-recipes/mealie" },
+    { "matchDepNames": ["netalertx"], "overridePackageName": "ghcr.io/netalertx/netalertx" },
     { "matchDepNames": ["netmap"], "overridePackageName": "xoriin/netmap" },
     { "matchDepNames": ["node_exporter"], "overridePackageName": "prom/node-exporter" },
     { "matchDepNames": ["profilarr"], "overridePackageName": "ghcr.io/dictionarry-hub/profilarr" },
