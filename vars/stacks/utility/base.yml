@@ -323,6 +323,20 @@ utility_services:
     port: 20211
     graphql_port: 20212
     scan_subnet: "192.168.100.0/24"
+    # Settings forced into app.conf on start (APP_CONF_OVERRIDE). Values are app.conf literals.
+    # More aggressive discovery: ARP repeats for 60s every 3 min (catches sleepy phones), plus
+    # ICMP (online status), NMAPDEV (port probes for devices that ignore ARP) and IPNEIGH (host ARP table).
+    conf_override:
+      LOADED_PLUGINS: "['ARPSCAN','AVAHISCAN','CSVBCKP','DBCLNP','DIGSCAN','INTRNT','MAINT','NEWDEV','NBTSCAN','NSLOOKUP','NTFPRCS','SETPWD','SMTP','SYNC','VNDRPDT','WORKFLOWS','UI','CUSTPROP','ICMP','NMAPDEV','IPNEIGH']"
+      ARPSCAN_RUN_SCHD: "*/3 * * * *"
+      ARPSCAN_DURATION: "60"
+      ICMP_RUN: "schedule"
+      ICMP_RUN_SCHD: "*/5 * * * *"
+      NMAPDEV_RUN: "schedule"
+      NMAPDEV_RUN_SCHD: "*/15 * * * *"
+      NMAPDEV_ARGS: "nmap --privileged -sn -PR -PE -PS22,80,443,8009,62078 -oX - "
+      IPNEIGH_RUN: "schedule"
+      IPNEIGH_RUN_SCHD: "*/5 * * * *"
     traefik:
       enabled: true
       host: "devices"

@@ -29,7 +29,7 @@ netalertx:
     - LISTEN_ADDR=0.0.0.0
     - PORT={{ services.netalertx.port }}
     - GRAPHQL_PORT={{ services.netalertx.graphql_port }}
-    - APP_CONF_OVERRIDE={"SCAN_SUBNETS":"['{{ services.netalertx.scan_subnet }} --interface={{ ansible_default_ipv4.interface }}']"}
+    - APP_CONF_OVERRIDE={{ {'SCAN_SUBNETS': "['" ~ services.netalertx.scan_subnet ~ " --interface=" ~ ansible_default_ipv4.interface ~ "']"} | combine(services.netalertx.conf_override | default({})) | to_json(separators=[',', ':']) }}
   volumes:
     - {{ stack_config.data_path }}/netalertx:/data
     - /etc/localtime:/etc/localtime:ro
