@@ -3,6 +3,8 @@ docker:
   default_containerd: "2.3.3-1~ubuntu.25.10~questing"
 
   versions:
+    # Ubuntu 26.04 LTS (resolute)
+    "26.04": "5:29.7.2-1~ubuntu.26.04~resolute"
     # Ubuntu 25.10 (questing)
     "25.10": "5:29.7.2-1~ubuntu.25.10~questing"
     # Ubuntu 25.04 (plucky)
@@ -10,6 +12,8 @@ docker:
 
   # Containerd versions per distribution
   containerd:
+    # Ubuntu 26.04 LTS (resolute)
+    "26.04": "2.3.3-1~ubuntu.26.04~resolute"
     # Ubuntu 25.10 (questing)
     "25.10": "2.3.3-1~ubuntu.25.10~questing"
     # Ubuntu 25.04 (plucky)

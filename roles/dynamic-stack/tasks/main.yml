@@ -85,3 +85,34 @@
 - name: AdGuard Home settings
   include_tasks: adguard_home.yml
   when: "'adguard_home' in enabled_services and services.adguard_home.settings is defined"
+
+# NetBird (0.85+) takes port 53 on its wt0 IP if it starts first, and then AdGuard (0.0.0.0:53)
+# can't bind and crash-loops. On boot, NetBird waits (up to ~80s) for AdGuard's listener, then
+# starts anyway; with :53 taken it falls back to :5053 as before.
+- name: NetBird waits for AdGuard's port 53 on boot
+  when: "'adguard_home' in enabled_services"
+  block:
+    - name: NetBird drop-in directory
+      file:
+        path: /etc/systemd/system/netbird.service.d
+        state: directory
+        mode: '0755'
+      become: true
+    - name: NetBird start-order drop-in
+      copy:
+        dest: /etc/systemd/system/netbird.service.d/wait-adguard.conf
+        mode: '0644'
+        content: |
+          # Managed by Ansible (roles/dynamic-stack)
+          [Unit]
+          After=docker.service
+          [Service]
+          TimeoutStartSec=150
+          ExecStartPre=-/bin/sh -c 'for i in $(seq 1 40); do ss -Hlnu "sport = :53" | grep -q . && exit 0; sleep 2; done'
+      register: netbird_dropin
+      become: true
+    - name: Reload systemd
+      systemd:
+        daemon_reload: true
+      become: true
+      when: netbird_dropin is changed

@@ -17,6 +17,20 @@
     state: present
   become: yes
 
+# An OS upgrade replaces the system Python and leaves the venv pointing at a removed version.
+- name: Check the virtual environment still works
+  command: /opt/ansible-venv/bin/python -c "import pip, requests"
+  register: venv_check
+  changed_when: false
+  failed_when: false
+
+- name: Remove a broken or outdated virtual environment
+  file:
+    path: /opt/ansible-venv
+    state: absent
+  become: yes
+  when: venv_check.rc != 0
+
 - name: Create Python virtual environment
   command:
     cmd: python3 -m venv /opt/ansible-venv
