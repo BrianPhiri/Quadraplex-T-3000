@@ -1,17 +1,17 @@
 docker:
-  default_version: "5:29.4.0-1~ubuntu.25.10~questing"
-  default_containerd: "2.2.3-1~ubuntu.25.10~questing"
+  default_version: "5:29.7.2-1~ubuntu.25.10~questing"
+  default_containerd: "2.3.3-1~ubuntu.25.10~questing"
 
   versions:
     # Ubuntu 25.10 (questing)
-    "25.10": "5:29.4.0-1~ubuntu.25.10~questing"
+    "25.10": "5:29.7.2-1~ubuntu.25.10~questing"
     # Ubuntu 25.04 (plucky)
     "25.04": "5:28.5.2-1~ubuntu.25.04~plucky"
 
   # Containerd versions per distribution
   containerd:
     # Ubuntu 25.10 (questing)
-    "25.10": "2.2.3-1~ubuntu.25.10~questing"
+    "25.10": "2.3.3-1~ubuntu.25.10~questing"
     # Ubuntu 25.04 (plucky)
     "25.04": "2.2.1-1~ubuntu.25.04~plucky"
 
