@@ -3,6 +3,10 @@
 # Gotify is notified only when something is found or the scan fails; a clean scan just logs.
 LOG_FILE={{ clamav_log_file | quote }}
 SCAN_DIRS=({% for dir in clamav_scan_dirs %}{{ dir | quote }} {% endfor %})
+RECENT_DIR={{ clamav_recent_dir | default('') | quote }}
+RECENT_DAYS={{ clamav_recent_days | default(7) | int }}
+# find -prune expression: the full-scan dirs (already covered) plus the explicit excludes.
+RECENT_PRUNE=({% for dir in clamav_scan_dirs + clamav_recent_exclude_dirs | default([]) %}{{ '-o ' if not loop.first }}-path {{ dir | quote }} {% endfor %})
 EXCLUDE_OPTS=({% for dir in clamav_exclude_dirs %}--exclude-dir={{ dir | quote }} {% endfor %})
 {% if clamav_gotify_enabled | bool %}
 GOTIFY_URL={{ clamav_gotify_url | quote }}
@@ -47,6 +51,20 @@ else
   # clamscan exits 0 = clean, 1 = infected file(s) found, anything else = error
   nice -n 19 ionice -c 3 clamscan -r -i "${EXCLUDE_OPTS[@]}" "${DIRS[@]}" > "$OUT" 2>&1
   SCAN_RESULT=$?
+fi
+
+# Recently changed files elsewhere in the media library. xargs exits 123 if any clamscan
+# batch failed, so infected vs error is told apart by the FOUND lines.
+if [ -n "$RECENT_DIR" ] && [ -d "$RECENT_DIR" ]; then
+  log "Scanning files under ${RECENT_DIR} changed in the last ${RECENT_DAYS} days"
+  find "$RECENT_DIR" \( "${RECENT_PRUNE[@]}" \) -prune -o -type f -mtime -"$RECENT_DAYS" -print0 \
+    | nice -n 19 ionice -c 3 xargs -0 -r clamscan -i >> "$OUT" 2>&1
+  RECENT_RESULT=$?
+  if [ $RECENT_RESULT -ne 0 ] && [ $SCAN_RESULT -ne 1 ]; then
+    if grep -q ' FOUND$' "$OUT"; then SCAN_RESULT=1; else SCAN_RESULT=2; fi
+  fi
+elif [ -n "$RECENT_DIR" ]; then
+  log "Skipping missing directory: $RECENT_DIR"
 fi
 cat "$OUT" >> "$LOG_FILE"
 DURATION_MIN=$(( ($(date +%s) - START_TIME) / 60 ))
