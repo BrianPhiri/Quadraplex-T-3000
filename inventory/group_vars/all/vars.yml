@@ -1,11 +1,8 @@
 # Host users configuration
 user: "{{ ansible_user }}"
-users_to_create:
-  - name: "emmental"
-    group: "emmental"
-    hosts:
-      - "all"
-    ssh_key_file: "~/.ssh/id_rsa.pub"
+# No extra login users (emmental was removed by roles/hardening). Empty, not unset: the
+# users role's default would otherwise create "media" on media_servers.
+users_to_create: []
 
 # Docker configuration
 docker_users:

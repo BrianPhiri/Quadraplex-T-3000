@@ -8,6 +8,7 @@
       PasswordAuthentication no
       PermitRootLogin no
       X11Forwarding no
+      MaxAuthTries 3
       AllowUsers {{ hardening_ssh_allow_users | join(' ') }}
     mode: '0644'
     validate: sshd -t -f %s
@@ -23,6 +24,13 @@
   register: hardening_docker_group
   changed_when: "'Removing' in hardening_docker_group.stdout"
   loop: "{{ hardening_docker_group_remove }}"
+
+- name: Remove unused users
+  ansible.builtin.user:
+    name: "{{ item }}"
+    state: absent
+    remove: true
+  loop: "{{ hardening_users_remove }}"
 
 - name: Install unattended-upgrades and smartmontools
   ansible.builtin.package:

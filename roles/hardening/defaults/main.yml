@@ -1,7 +1,9 @@
 ---
 # Host hardening: key-only SSH, docker group cleanup, automatic updates, SMART monitoring.
 # Users dropped from the docker group (docker group = root on the host).
-hardening_docker_group_remove: [emmental]
+hardening_docker_group_remove: []
+# Unused accounts to delete, with their home directory (and primary group, if it is theirs alone).
+hardening_users_remove: [emmental]
 # Only these users may log in over SSH. A wrong name here locks you out.
 hardening_ssh_allow_users: ["{{ ansible_user }}"]
 # Stopped, disabled and masked (undo: systemctl unmask). Sockets come before the service they start.
