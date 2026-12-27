@@ -30,6 +30,12 @@ services:
     # this mapping it falls back to 127.0.0.1 (itself) and returns 502.
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    # Uses the ping endpoint from traefik.yml (internal :8080, not published)
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
     labels:
       - "traefik.enable=true"

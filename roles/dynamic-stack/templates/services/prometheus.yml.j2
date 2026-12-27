@@ -2,6 +2,11 @@ prometheus:
   image: prom/prometheus:{{ services.prometheus.version }}
   container_name: prometheus
   restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/healthy"]
+    interval: 30s
+    timeout: 5s
+    retries: 3
   user: "{{ stack_config.user_id }}:{{ stack_config.group_id }}"
   environment:
     - PUID={{ stack_config.user_id }}

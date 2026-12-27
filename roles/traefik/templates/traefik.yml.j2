@@ -3,6 +3,9 @@ api:
   dashboard: {{ proxy_services.traefik.dashboard.enabled | default('true') }}
   debug: {{ proxy_services.traefik.debug | default('false') }}
 
+# /ping on the internal "traefik" entrypoint (:8080, not published) for the container healthcheck
+ping: {}
+
 entryPoints:
   http:
     address: ":80"

@@ -2,6 +2,11 @@ grafana:
   image: grafana/grafana:{{ services.grafana.version }}
   container_name: grafana
   restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+    interval: 30s
+    timeout: 5s
+    retries: 3
   user: "{{ stack_config.user_id }}:{{ stack_config.group_id }}"
   environment:
     - PUID={{ stack_config.user_id }}
