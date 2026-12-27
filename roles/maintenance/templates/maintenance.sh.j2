@@ -68,9 +68,13 @@ if [ -f "$MYLAR_DB" ]; then
 fi
 
 section "Backups"
-fails=$(journalctl -u backup-daily --since "-7 days" --no-pager -o cat | grep -c 'FAILED' || true)
-journalctl -u backup-daily --since "-7 days" --no-pager -o cat | grep -E '^\[.*(FAILED|done)' | tail -1 | sed 's/^/        last: /'
-[ "$fails" -gt 0 ] && warn "backup reported $fails failure(s) in the last 7 days" || ok "no backup failures in 7 days"
+backup_log=$(journalctl -u backup-daily --since "-7 days" --no-pager -o cat)
+# Runs and failed runs both counted from the journal: a run starts at systemd's "Starting" line
+# and failed if it logged any FAILED (one run can log several). Manual/timer runs count alike.
+read -r runs fails < <(awk '/^Starting backup-daily/ {n++; f[n]=0} /FAILED/ && n {f[n]=1}
+  END {s=0; for (i in f) s+=f[i]; print n+0, s+0}' <<< "$backup_log")
+grep -E '^\[.*(FAILED|done)' <<< "$backup_log" | tail -1 | sed 's/^/        last: /'
+[ "$fails" -gt 0 ] && warn "backup failed on $fails of $runs runs in the last 7 days" || ok "no backup failures in $runs runs (7 days)"
 newest=$(find "{{ backup_base_dir }}" -name '*.tar.gz' -mtime -2 2>/dev/null | head -1)
 [ -n "$newest" ] && ok "fresh archive: $(basename "$newest")" || warn "no backup archive newer than 2 days in {{ backup_base_dir }}"
 
