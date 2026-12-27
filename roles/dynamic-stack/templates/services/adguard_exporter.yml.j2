@@ -1,0 +1,14 @@
+adguard_exporter:
+  image: ghcr.io/henrywhitaker3/adguard-exporter:{{ services.adguard_exporter.version }}
+  container_name: adguard-exporter
+  restart: unless-stopped
+  user: "{{ stack_config.user_id }}:{{ stack_config.group_id }}"
+  cap_drop:
+    - ALL
+  environment:
+    # AdGuard runs on the host network (dns stack); its own "exporter" user, not your login.
+    - ADGUARD_SERVERS=http://{{ ansible_default_ipv4.address }}:{{ services.adguard_exporter.adguard_port }}
+    - ADGUARD_USERNAMES=exporter
+    - ADGUARD_PASSWORDS=${ADGUARD_EXPORTER_PASSWORD}
+  networks:
+    - traefik_net

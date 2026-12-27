@@ -14,7 +14,7 @@
   vars:
     adguard_current: "{{ (adguard_config.content | b64decode | from_yaml) if adguard_config.content is defined else {} }}"
     adguard_wanted: "{{ adguard_current | combine(services.adguard_home.settings,
-                        {'http': {'address': '0.0.0.0:' ~ services.adguard_home.http}, 'users': vault_adguard_users},
+                        {'http': {'address': '0.0.0.0:' ~ services.adguard_home.http}, 'users': vault_adguard_users + ([{'name': 'exporter', 'password': vault_adguard_exporter_hash}] if vault_adguard_exporter_hash is defined else [])},
                         recursive=True) }}"
   block:
     - command: docker stop adguardhome

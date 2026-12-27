@@ -78,6 +78,13 @@ scrape_configs:
       - targets: ['grafana:3000']
 {% endif %}
 
+{% if 'adguard_exporter' in services %}
+  # AdGuard Home (via adguard-exporter)
+  - job_name: 'adguard'
+    static_configs:
+      - targets: ['adguard-exporter:9618']
+{% endif %}
+
 {% if 'loki' in services %}
   # Loki
   - job_name: 'loki'

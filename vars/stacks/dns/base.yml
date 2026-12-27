@@ -63,7 +63,7 @@ dns_services:
         - 0.0.0.0
         port: 53
         anonymize_client_ip: false
-        ratelimit: 20
+        ratelimit: 0  # off: LAN-only (CGNAT, no inbound), and the whole house shares one /24 bucket
         ratelimit_subnet_len_ipv4: 24
         ratelimit_subnet_len_ipv6: 56
         ratelimit_whitelist: []
@@ -97,7 +97,7 @@ dns_services:
         cache_optimistic_max_age: 12h
         bogus_nxdomain: []
         aaaa_disabled: false
-        enable_dnssec: false
+        enable_dnssec: true
         edns_client_subnet:
           custom_ip: ''
           enabled: false

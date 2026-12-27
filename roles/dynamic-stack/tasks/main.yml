@@ -116,3 +116,23 @@
         daemon_reload: true
       become: true
       when: netbird_dropin is changed
+
+# NetAlertX owns app.conf (the UI writes it) and reloads it on change; deploy only pins the keys
+# in services.netalertx.app_conf. Skipped until the app has created the file.
+- name: NetAlertX app.conf exists
+  when: "'netalertx' in enabled_services and services.netalertx.app_conf is defined"
+  stat:
+    path: "{{ stack.data_path }}/netalertx/config/app.conf"
+  register: netalertx_conf
+  become: true
+
+- name: NetAlertX app.conf settings
+  when: netalertx_conf.stat.exists | default(false)
+  lineinfile:
+    path: "{{ stack.data_path }}/netalertx/config/app.conf"
+    regexp: "^{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+  loop: "{{ services.netalertx.app_conf | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  become: true

@@ -48,6 +48,8 @@ utility_stack:
     upsnap: "5.7.7"
     netalertx: "26.12.0"
     vaultwarden: "1.38.0"
+    adguard_exporter: "v1.2.3"
+    speedtest_tracker: "v1.16.1-ls190"
 
 
 # Service configuration
@@ -163,6 +165,7 @@ utility_services:
       NetMap: "https://netmap.{{ domain }}/api/health"
       NetAlertX: "https://devices.{{ domain }}"
       Vaultwarden: "https://vault.{{ domain }}/alive"
+      Speedtest: "https://speed.{{ domain }}"
     # Deleted from Kuma on deploy (by name), for monitors of apps that are gone
     removed_monitors:
       - Portracker   # ports.media.*, portracker removed
@@ -307,6 +310,25 @@ utility_services:
       enabled: true
       host: "wake"
       domain: "{{ utility_stack.stack_domain }}"
+  adguard_exporter:
+    enabled: true
+    # AdGuard metrics for Prometheus/Grafana ("AdGuard Home Exporter" dashboard).
+    version: "{{ utility_stack.versions.adguard_exporter | default('v1.2.3') }}"
+    adguard_port: 81
+    secrets:
+      ADGUARD_EXPORTER_PASSWORD: "{{ vault_adguard_exporter_password }}"
+  speedtest_tracker:
+    enabled: true
+    # Internet speed history. First login: admin@example.com / password, change it straight away.
+    version: "{{ utility_stack.versions.speedtest_tracker | default('v1.16.1-ls190') }}"
+    schedule: "0 */4 * * *"   # every 4 hours
+    keep_days: 365
+    secrets:
+      SPEEDTEST_APP_KEY: "{{ vault_speedtest_app_key }}"
+    traefik:
+      enabled: true
+      host: "speed"
+      domain: "{{ utility_stack.stack_domain }}"
   vaultwarden:
     enabled: true
     # Password manager (Bitwarden-compatible). Turn signups off again after creating your account.
@@ -323,20 +345,20 @@ utility_services:
     port: 20211
     graphql_port: 20212
     scan_subnet: "192.168.100.0/24"
-    # Settings forced into app.conf on start (APP_CONF_OVERRIDE). Values are app.conf literals.
-    # More aggressive discovery: ARP repeats for 60s every 3 min (catches sleepy phones), plus
-    # ICMP (online status), NMAPDEV (port probes for devices that ignore ARP) and IPNEIGH (host ARP table).
-    conf_override:
+    # Lines set in NetAlertX's own app.conf (it reloads the file on change); values are app.conf
+    # literals. More aggressive discovery: ARP repeats for 60s every 3 min (catches sleepy phones),
+    # plus ICMP (online status), NMAPDEV (port probes for devices that ignore ARP), IPNEIGH (host ARP table).
+    app_conf:
       LOADED_PLUGINS: "['ARPSCAN','AVAHISCAN','CSVBCKP','DBCLNP','DIGSCAN','INTRNT','MAINT','NEWDEV','NBTSCAN','NSLOOKUP','NTFPRCS','SETPWD','SMTP','SYNC','VNDRPDT','WORKFLOWS','UI','CUSTPROP','ICMP','NMAPDEV','IPNEIGH']"
-      ARPSCAN_RUN_SCHD: "*/3 * * * *"
+      ARPSCAN_RUN_SCHD: "'*/3 * * * *'"
       ARPSCAN_DURATION: "60"
-      ICMP_RUN: "schedule"
-      ICMP_RUN_SCHD: "*/5 * * * *"
-      NMAPDEV_RUN: "schedule"
-      NMAPDEV_RUN_SCHD: "*/15 * * * *"
-      NMAPDEV_ARGS: "nmap --privileged -sn -PR -PE -PS22,80,443,8009,62078 -oX - "
-      IPNEIGH_RUN: "schedule"
-      IPNEIGH_RUN_SCHD: "*/5 * * * *"
+      ICMP_RUN: "'schedule'"
+      ICMP_RUN_SCHD: "'*/5 * * * *'"
+      NMAPDEV_RUN: "'schedule'"
+      NMAPDEV_RUN_SCHD: "'*/15 * * * *'"
+      NMAPDEV_ARGS: "'nmap --privileged -sn -PR -PE -PS22,80,443,8009,62078 -oX - '"
+      IPNEIGH_RUN: "'schedule'"
+      IPNEIGH_RUN_SCHD: "'*/5 * * * *'"
     traefik:
       enabled: true
       host: "devices"

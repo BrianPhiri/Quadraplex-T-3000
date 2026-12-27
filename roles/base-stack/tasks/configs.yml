@@ -56,6 +56,48 @@
     - "'grafana' in services"
     - "'prometheus' in services"
 
+# Dashboards from roles/base-stack/files/grafana/dashboards (Grafana rescans the folder itself).
+- name: Grafana dashboards
+  when:
+    - stack_name == 'utility-stack'
+    - "'grafana' in services"
+  block:
+    - name: Grafana dashboard folders
+      file:
+        path: "{{ stack_config.data_path }}/grafana/provisioning/dashboards/json"
+        state: directory
+        owner: "{{ stack_user_id }}"
+        group: "{{ stack_group_id }}"
+        mode: '0755'
+    - name: Grafana dashboard provider
+      copy:
+        dest: "{{ stack_config.data_path }}/grafana/provisioning/dashboards/provider.yml"
+        owner: "{{ stack_user_id }}"
+        group: "{{ stack_group_id }}"
+        mode: '0644'
+        content: |
+          apiVersion: 1
+          providers:
+            - name: repo
+              folder: Homelab
+              type: file
+              allowUiUpdates: false
+              updateIntervalSeconds: 60
+              options:
+                path: /etc/grafana/provisioning/dashboards/json
+      register: grafana_provider
+    - name: Grafana dashboard files
+      copy:
+        src: grafana/dashboards/
+        dest: "{{ stack_config.data_path }}/grafana/provisioning/dashboards/json/"
+        owner: "{{ stack_user_id }}"
+        group: "{{ stack_group_id }}"
+        mode: '0644'
+    # A new provider is only read at startup.
+    - name: Restart Grafana for a new dashboard provider
+      command: docker restart grafana
+      when: grafana_provider.changed
+
 # Alert rules go live once vault_grafana_gotify_token is set (a Gotify app for Grafana).
 # Grafana reads provisioning only at startup, so a changed file restarts it.
 - name: Grafana alerting provisioning
