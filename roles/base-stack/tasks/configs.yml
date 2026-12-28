@@ -157,9 +157,18 @@
     owner: "{{ stack_user_id }}"
     group: "{{ stack_group_id }}"
     mode: '0644'
+  register: loki_config
   when:
     - stack_name == 'utility-stack'
     - "'loki' in services"
+
+# compose up leaves a running container alone, so Loki only reads a new config (e.g. retention)
+# after a restart. On a first deploy there is no container yet; compose up starts it below.
+- name: Restart Loki when its configuration changed
+  command: docker restart loki
+  register: loki_restart
+  when: loki_config.changed | default(false)
+  failed_when: loki_restart.rc != 0 and 'No such container' not in loki_restart.stderr
 
 - name: Create Promtail config directory
   file:
