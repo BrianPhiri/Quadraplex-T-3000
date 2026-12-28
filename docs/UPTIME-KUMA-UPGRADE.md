@@ -14,5 +14,8 @@ Follow the owner steps in the PHI-6 upgrade plan. In short:
 4. The deploy's monitor sync (`roles/dynamic-stack/tasks/uptime_kuma.yml`) skips itself while
    Kuma is starting or migrating, and prints "Kuma is migrating/starting; re-run the deploy after
    it finishes". Once the UI is back, run the same deploy again so the monitor URLs get synced.
+   The deploy's container health check also lets Kuma through while it is running but not yet
+   healthy (`health_check_running_only` in `vars/stacks/utility/base.yml`), so a long migration
+   doesn't fail the deploy. A Kuma container that stops or keeps restarting still fails it.
 5. Rollback: there is no downgrade path. Put back the `kuma.db` copy from step 1 and pin
    `1.23.17` again.

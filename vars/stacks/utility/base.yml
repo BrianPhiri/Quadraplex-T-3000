@@ -24,6 +24,12 @@ utility_stack:
       name: traefik_net
       external: true
 
+  # Deploy health check (roles/base-stack/tasks/verify.yml): these services only have to be
+  # running, not healthy. Kuma 2.x reports unhealthy while it migrates kuma.db after a major
+  # upgrade, which can take longer than the check waits (docs/UPTIME-KUMA-UPGRADE.md).
+  health_check_running_only:
+    - uptime_kuma
+
   # Container versions (can be overridden per environment)
   versions:
     grafana: "13.3.1"

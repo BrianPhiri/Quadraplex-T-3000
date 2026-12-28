@@ -3,7 +3,8 @@
 # if it defines a health check. Asks compose rather than `docker inspect <name>`, because
 # container names don't always match service names and some services run several containers.
 # Retries for up to 5 minutes (health checks take time), then fails the deploy and lists the
-# containers that aren't up. Same task in roles/traefik/tasks/verify.yml.
+# containers that aren't up. Services listed in <stack>.health_check_running_only only have to
+# be running (e.g. Uptime Kuma while it migrates). Same task in roles/traefik/tasks/verify.yml.
 - name: Wait until every container in the stack is running and healthy
   ansible.builtin.shell:
     executable: /bin/bash
@@ -12,12 +13,15 @@
       set -o pipefail
       expected=$(docker compose config --services) || exit 2
       ps=$(docker compose ps --all --format '{% raw %}{{.Service}}|{{.State}}|{{.Health}}{% endraw %}') || exit 2
+      running_only=" {{ stack_config.health_check_running_only | default([]) | join(' ') }} "
       bad=0
       for s in $expected; do
         lines=$(awk -F'|' -v s="$s" '$1 == s' <<< "$ps")
         if [ -z "$lines" ]; then echo "$s: no container"; bad=1; continue; fi
         while IFS='|' read -r _ state health; do
-          if [ "$state" != running ] || { [ -n "$health" ] && [ "$health" != healthy ]; }; then
+          if [ "$state" = running ] && [ -n "$health" ] && [ "$health" != healthy ] && [[ $running_only == *" $s "* ]]; then
+            echo "$s: running ($health), only has to be running"
+          elif [ "$state" != running ] || { [ -n "$health" ] && [ "$health" != healthy ]; }; then
             echo "$s: $state${health:+ ($health)}"; bad=1
           fi
         done <<< "$lines"
