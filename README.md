@@ -217,6 +217,11 @@ on S3. See `docs/BACKUP.md`.
 `make restore-dry-run ...` - Same arguments; shows what would be restored.
 `make restore-list [STACK=media] TARGET=host` - List archives.
 `make s3-test TARGET=host` - Test the S3 connection.
+`make verify TARGET=host [MAX_AGE=24]` - Check the newest off-site archives: present, fresh, sensible size.
+`make test-restore TARGET=host [STACK=utility SERVICE=vaultwarden]` - Restore a sample from S3 into a temp dir and compare checksums (never touches live data).
+`make backup-alert-test TARGET=host` - Trigger the backup failure alert on purpose.
+
+Key rotation, verify and test-restore: `docs/BACKUP-RUNBOOK.md`.
 
 ---
 

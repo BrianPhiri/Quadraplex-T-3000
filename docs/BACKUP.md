@@ -22,6 +22,15 @@ New services need no backup config: anything under a stack directory is included
 Failures (including S3) make the systemd unit fail. Check them with `make backup-status` /
 `make backup-logs`. Failures also go to Gotify once `vault_gotify_alerts_token` (a Gotify
 application token) is in the vault; see `gotify_alerts_*` in `inventory/group_vars/all/vars.yml`.
+A run that crashes or is killed by the timeout alerts too. `make backup-alert-test TARGET=home`
+proves alerts arrive.
+
+## Checking the off-site copy
+
+`make verify TARGET=home` checks that the newest archive of every stack is in S3, is fresh, and
+has a sensible size. `make test-restore TARGET=home` restores Vaultwarden from S3 into a temp
+dir and compares checksums without touching live data. Details, and how to rotate the B2 key,
+are in [BACKUP-RUNBOOK.md](BACKUP-RUNBOOK.md).
 
 ## S3
 
@@ -33,7 +42,8 @@ vault_backup_s3_secret_key: "..."   # Backblaze: the applicationKey
 vault_backup_s3_endpoint: "s3.us-west-002.backblazeb2.com"
 ```
 
-After changing them, run `make backup-setup TARGET=home`, then `make s3-test TARGET=home`.
+After changing them, run `make backup-setup TARGET=home`, then `make s3-test TARGET=home`. Full key
+rotation steps: [BACKUP-RUNBOOK.md](BACKUP-RUNBOOK.md#rotate-the-b2-key).
 
 ## Restore
 
