@@ -24,12 +24,12 @@ domain: "{{ (subdomain_final | default('') | length > 0) | ternary(subdomain_fin
 # Backup settings - on the media disk: off the (small) root disk, and survives a root-disk failure
 backup_base_dir: "/mnt/media/backups"
 backup_retention_local: 14
-backup_retention_remote: 90
+backup_retention_remote: 3
 
 # S3 backup configuration (credentials in vault.yml)
 backup_s3_enabled: true
 backup_s3_remote_name: "s3backup"
-backup_s3_bucket: "quadraplex-backups"
+backup_s3_bucket: "quadraplex-t-3000-home-media-backup"
 backup_s3_path_prefix: "{{ inventory_hostname }}"
 backup_s3_provider: "Other"
 # B2 signs requests with the endpoint's region (s3.<region>.backblazeb2.com).

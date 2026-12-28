@@ -106,9 +106,12 @@ backup_postgres() {
 
 sync_s3() {
 {% if backup_s3_enabled %}
-  # copy (not sync): S3 keeps {{ backup_retention_remote }} days even after local copies age out.
-  $RCLONE copy "$BASE/" "$REMOTE" --exclude '.staging/**' --log-level NOTICE \
-    && $RCLONE delete "$REMOTE" --min-age {{ backup_retention_remote }}d --log-level NOTICE \
+  # S3 keeps {{ backup_retention_remote }} days. Prune first so a storage cap doesn't block the
+  # upload, and copy only archives inside that window so pruned ones aren't re-uploaded.
+  # B2 keeps deleted files as hidden versions that still count toward the cap: purge them.
+  $RCLONE delete "$REMOTE" --min-age {{ backup_retention_remote }}d --log-level NOTICE \
+    && $RCLONE backend cleanup-hidden "$REMOTE" --log-level NOTICE \
+    && $RCLONE copy "$BASE/" "$REMOTE" --max-age {{ backup_retention_remote }}d --exclude '.staging/**' --log-level NOTICE \
     && log "ok s3 sync" || FAILED+=("s3 sync")
 {% else %}
   log "s3 disabled"

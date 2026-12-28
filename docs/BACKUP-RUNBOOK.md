@@ -7,9 +7,9 @@ the `home` host.
 ## Rotate the B2 key
 
 1. **Find the bucket's endpoint.** In the B2 web UI, open **Buckets** and copy the
-   `quadraplex-backups` endpoint, for example `s3.us-west-002.backblazeb2.com`.
+   `quadraplex-t-3000-home-media-backup` endpoint, for example `s3.us-west-002.backblazeb2.com`.
 2. **Create the new key.** Go to **Application Keys > Add a New Application Key**:
-   - Allow access to bucket: `quadraplex-backups` only.
+   - Allow access to bucket: `quadraplex-t-3000-home-media-backup` only.
    - Type of access: **Read and Write**.
    - Copy the `keyID` and `applicationKey` straight away. B2 shows the secret only once.
 3. **Put it in the vault:**
@@ -44,7 +44,7 @@ the `home` host.
 |---|---|
 | `InvalidAccessKeyId` | Wrong or deleted keyID, or an endpoint from a different region than the key |
 | `SignatureDoesNotMatch` | Wrong applicationKey |
-| `AccessDenied` | The key isn't scoped to `quadraplex-backups`, or it is read-only |
+| `AccessDenied` | The key isn't scoped to `quadraplex-t-3000-home-media-backup`, or it is read-only |
 
 ## Verify off-site backups
 

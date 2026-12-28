@@ -6,12 +6,12 @@ backup_base_dir: "/backup"
 
 # Backup retention (days)
 backup_retention_local: 14
-backup_retention_remote: 90
+backup_retention_remote: 3
 
 # S3/rclone configuration
 backup_s3_enabled: true
 backup_s3_remote_name: "s3backup"
-backup_s3_bucket: "quadraplex-backups"
+backup_s3_bucket: "quadraplex-t-3000-home-media-backup"
 backup_s3_path_prefix: "{{ inventory_hostname }}"
 
 # `quadraplex-backup verify`: the newest off-site archive of each stack must be younger

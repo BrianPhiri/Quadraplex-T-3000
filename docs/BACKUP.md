@@ -14,8 +14,8 @@
 3. **Skips caches.** Caches, logs, artwork/metadata and Prometheus/Loki history are left out (see
    `backup_excludes` in `roles/backup/defaults/main.yml`).
 4. **Applies local retention.** Local archives older than `backup_retention_local` (14) days are deleted.
-5. **Copies to S3.** Archives are copied, not mirrored, to `s3backup:quadraplex-backups/<host>/`, and
-   S3 keeps them for `backup_retention_remote` (90) days.
+5. **Copies to S3.** Archives are copied, not mirrored, to `s3backup:quadraplex-t-3000-home-media-backup/<host>/`, and
+   S3 keeps them for `backup_retention_remote` (3) days.
 
 New services need no backup config: anything under a stack directory is included.
 

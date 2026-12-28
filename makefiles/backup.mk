@@ -37,7 +37,7 @@ restore-list: ## List backup archives (TARGET=host [STACK=media])
 	ansible $(TARGET) $(ANSIBLE_OPTS) -b -m shell -a "ls -lh $(BACKUP_DIR)/$(STACK)*"
 
 s3-test: ## Test the S3 connection by listing the backup bucket (TARGET=host)
-	ansible $(TARGET) $(ANSIBLE_OPTS) -b -m shell -a "docker run --rm -v /root/.config/rclone:/config/rclone rclone/rclone:1.75.2 lsf s3backup:quadraplex-backups/ --max-depth 2 2>&1"
+	ansible $(TARGET) $(ANSIBLE_OPTS) -b -m shell -a "docker run --rm -v /root/.config/rclone:/config/rclone rclone/rclone:1.75.2 lsf s3backup:{{ backup_s3_bucket }}/ --max-depth 2 2>&1"
 
 MAX_AGE ?=
 verify: ## Check the newest off-site backups: present, fresh, sensible size (TARGET=host [MAX_AGE=24])

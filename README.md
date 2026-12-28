@@ -206,7 +206,7 @@ duplicated here.
 ### Backup & Restore (`makefiles/backup.mk`)
 
 Backups are one script on the host (`/usr/local/bin/quadraplex-backup`), run daily at 02:00 by
-`backup-daily.timer`: one archive per stack in `/mnt/media/backups`, kept 14 days locally and 90 days
+`backup-daily.timer`: one archive per stack in `/mnt/media/backups`, kept 14 days locally and 3 days
 on S3. See `docs/BACKUP.md`.
 
 `make backup-setup TARGET=host` - Install the script, rclone config and daily timer.
