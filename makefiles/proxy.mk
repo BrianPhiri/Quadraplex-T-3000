@@ -31,8 +31,9 @@ YELLOW := \033[33m
 RED := \033[31m
 RESET := \033[0m
 
-# Proxy stack path
-PROXY_STACK_PATH := /opt/proxy-stack
+# Proxy stack path - must match proxy_stack_base_path in vars/proxy/base.yml,
+# which is where the traefik role deploys docker-compose.yml.
+PROXY_STACK_PATH := /opt/proxy
 
 # Build ansible-playbook command
 # NOTE: namespaced as PROXY_* (rather than the generic ANSIBLE_CMD/EXTRA_VARS names
@@ -139,8 +140,8 @@ proxy-update: proxy-pull deploy-proxy ## Pull images and redeploy proxy (TARGET=
 proxy-config: ## Show proxy configuration files
 	@echo "$(GREEN)Proxy Configuration Files:$(RESET)"
 	@echo ""
-	@echo "$(BLUE)Base config:$(RESET) $(VARS_DIR)/proxy.yml"
-	@[ -f "$(VARS_DIR)/proxy.yml" ] && cat $(VARS_DIR)/proxy.yml || echo "  File not found"
+	@echo "$(BLUE)Base config:$(RESET) $(VARS_DIR)/proxy/base.yml"
+	@[ -f "$(VARS_DIR)/proxy/base.yml" ] && cat $(VARS_DIR)/proxy/base.yml || echo "  File not found"
 	@echo ""
 	@echo "$(BLUE)Environment config:$(RESET) $(VARS_DIR)/environments/$(ENV).yml"
 	@[ -f "$(VARS_DIR)/environments/$(ENV).yml" ] && cat $(VARS_DIR)/environments/$(ENV).yml || echo "  File not found (optional)"
