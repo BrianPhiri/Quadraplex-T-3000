@@ -15,7 +15,7 @@ the `home` host.
 3. **Put it in the vault:**
 
    ```bash
-   make vault-edit FILE=inventory/group_vars/all/vault.yml
+   make secrets
    ```
 
    ```yaml

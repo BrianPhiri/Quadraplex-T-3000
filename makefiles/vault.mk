@@ -1,12 +1,12 @@
 # Ansible Vault Helpers + Git Hook Installer
 #
-# Every secrets file in this repo is named vault.yml (vars/stacks/*/vault.yml,
-# vars/proxy/vault.yml, inventory/group_vars/all/vault.yml) - discovered here
-# by that convention rather than a hardcoded list, so a new stack's vault.yml
-# is picked up automatically.
+# All secrets live in one file, inventory/group_vars/all/vault.yml (loaded for every
+# playbook). `make secrets` edits it. The helpers below still find any file named
+# vault.yml, so a stray one is caught by vault-status and the pre-commit hook.
 
 VAULT_PASSWORD_FILE ?= .vault_password
 VAULT_FILES := $(shell find . -path './.git' -prune -o -name 'vault.yml' -print)
+SECRETS_FILE := inventory/group_vars/all/vault.yml
 
 # Color output
 BLUE := \033[36m
@@ -49,13 +49,13 @@ vault-decrypt: ## Decrypt every vault.yml in the repo for local editing (DO NOT 
 		esac; \
 	done
 
+.PHONY: secrets
+secrets: ## Edit all secrets (inventory/group_vars/all/vault.yml) in $EDITOR, decrypt/encrypt handled
+	ansible-vault edit --vault-password-file $(VAULT_PASSWORD_FILE) "$(SECRETS_FILE)"
+
 .PHONY: vault-edit
-vault-edit: ## Edit one vault file in $EDITOR, handling decrypt/encrypt automatically (FILE=path/to/vault.yml)
-	@if [ -z "$(FILE)" ]; then \
-		echo "$(RED)Usage: make vault-edit FILE=vars/stacks/media/vault.yml$(RESET)"; \
-		exit 1; \
-	fi
-	ansible-vault edit --vault-password-file $(VAULT_PASSWORD_FILE) "$(FILE)"
+vault-edit: ## Edit a vault file in $EDITOR (FILE=path, default: the secrets file)
+	ansible-vault edit --vault-password-file $(VAULT_PASSWORD_FILE) "$(or $(FILE),$(SECRETS_FILE))"
 
 .PHONY: install-hooks
 install-hooks: ## Install this repo's git hooks (auto-encrypts vault.yml files before they're committed)

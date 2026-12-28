@@ -3,7 +3,7 @@
 # Each app keeps its key in config.xml, so deploy writes the vault value there (restart on
 # change; anything reading config.xml keeps working) and then pushes the keys to the apps that
 # call them: Prowlarr's app connections, Seerr and Profilarr.
-# Rotate: new value (openssl rand -hex 16) in vars/stacks/media/vault.yml, deploy media.
+# Rotate: new value (openssl rand -hex 16) in the secrets file (make secrets), deploy media.
 - name: "*arr - pin API key in config.xml"
   replace:
     path: "{{ stack.config_path }}/{{ item }}/config.xml"

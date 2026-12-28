@@ -6,7 +6,6 @@
   serial: "{{ deploy_serial | default(1) }}"
 
   vars_files:
-    - ../vars/proxy/vault.yml
     - ../vars/proxy/base.yml
     - ../vars/proxy/traefik/traefik-routes.yml
 

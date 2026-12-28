@@ -28,7 +28,7 @@ Quadraplex-T-3000/
 │
 ├── inventory/ # Inventory definitions
 │ ├── hosts.yml # The actual inventory used by every make target
-│ └── group_vars/ # Group-specific variables (incl. vault.yml)
+│ └── group_vars/ # Group-specific variables (all/vault.yml = every secret: make secrets)
 │
 ├── playbooks/ # Entry-point playbooks
 │ ├── deploy-stack.yml # Deploys a stack (media/utility/dns) via dynamic-stack role
@@ -53,7 +53,7 @@ Quadraplex-T-3000/
 │ ├── versions.yml # Pinned Docker/containerd/compose versions
 │ ├── proxy/ # Proxy (Traefik) base/vault config + routes
 │ └── stacks/ # One folder per stack (media, utility, dns)
-│ ├── media/ # base.yml (services-as-data) + vault.yml
+│ ├── media/ # base.yml (services-as-data); secrets: inventory/group_vars/all/vault.yml
 │ ├── utility/
 │ └── dns/
 │
