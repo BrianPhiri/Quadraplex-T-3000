@@ -34,6 +34,7 @@ utility_stack:
     node_exporter: "v1.12.1"
     loki: "3.7.10"
     promtail: "3.6.11"
+    alloy: "v1.23.0"
     homeassistant: "2026.12.0"
     mealie: "v3.31.0"
     syncthing: "v2.1.7-ls237"
@@ -93,6 +94,12 @@ utility_services:
   promtail:
     enabled: true
     version: "{{ utility_stack.versions.promtail | default('3') }}"
+    networks:
+      - traefik_net
+  # Promtail replacement (Promtail is EOL). Off until a side-by-side check against Promtail.
+  alloy:
+    enabled: false
+    version: "{{ utility_stack.versions.alloy | default('v1.23.0') }}"
     networks:
       - traefik_net
   gotify:

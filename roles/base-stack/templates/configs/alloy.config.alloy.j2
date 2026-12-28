@@ -1,0 +1,61 @@
+// Same labels as promtail.yml.j2 so existing Loki queries keep working.
+{% raw %}
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+// job "containers"
+discovery.docker "containers" {
+  host             = "unix:///run/docker.sock"
+  refresh_interval = "5s"
+}
+
+// Applied by loki.source.docker at read time, so the log stream label is available.
+discovery.relabel "containers" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_log_stream"]
+    target_label  = "stream"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "compose_service"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "compose_project"
+  }
+}
+
+loki.source.docker "containers" {
+  host             = "unix:///run/docker.sock"
+  targets          = discovery.docker.containers.targets
+  relabel_rules    = discovery.relabel.containers.rules
+  refresh_interval = "5s"
+  forward_to       = [loki.write.default.receiver]
+}
+
+// job "system"
+local.file_match "system" {
+  path_targets = [{
+{% endraw %}
+    __path__ = "/var/log/{syslog,auth.log,kern.log}",
+    job      = "system_logs",
+    host     = "{{ inventory_hostname }}",
+{% raw %}
+  }]
+}
+
+loki.source.file "system" {
+  targets    = local.file_match.system.targets
+  forward_to = [loki.write.default.receiver]
+}
+{% endraw %}

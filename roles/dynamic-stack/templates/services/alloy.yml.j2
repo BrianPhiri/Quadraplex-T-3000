@@ -1,0 +1,33 @@
+alloy:
+  image: grafana/alloy:{{ services.alloy.version }}
+  container_name: alloy
+  restart: unless-stopped
+  # stack_config.group_id is the docker group's GID (987), which grants read access to the socket.
+  user: "{{ stack_config.user_id }}:{{ stack_config.group_id }}"
+  # adm (4 on Ubuntu) can read /var/log/syslog, auth.log and kern.log.
+  group_add:
+    - "{{ services.alloy.adm_gid | default(4) }}"
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  mem_limit: {{ services.alloy.mem_limit | default('256m') }}
+  # No curl/wget in the image; bash's /dev/tcp does the request.
+  healthcheck:
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200 ' <&3"]
+    interval: 30s
+    timeout: 5s
+    retries: 3
+  volumes:
+    - {{ stack_config.config_path }}/alloy/config.alloy:/etc/alloy/config.alloy:ro
+    # The image's /var/lib/alloy is 0770 alloy:alloy, so mount the parent; the default
+    # command keeps --storage.path=/var/lib/alloy/data (positions).
+    - {{ stack_config.data_path }}/alloy:/var/lib/alloy
+    - /var/log:/var/log:ro
+    - /run/docker.sock:/run/docker.sock:ro
+{% if services.alloy.networks is defined %}
+  networks:
+{% for network in services.alloy.networks %}
+    - {{ network }}
+{% endfor %}
+{% endif %}

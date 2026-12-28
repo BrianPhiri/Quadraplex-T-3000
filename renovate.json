@@ -47,6 +47,7 @@
     },
     { "matchDepNames": ["adguard_home"], "overridePackageName": "adguard/adguardhome" },
     { "matchDepNames": ["audiobookshelf"], "overridePackageName": "ghcr.io/advplyr/audiobookshelf" },
+    { "matchDepNames": ["alloy"], "overridePackageName": "grafana/alloy" },
     { "matchDepNames": ["cadvisor"], "overridePackageName": "ghcr.io/google/cadvisor" },
     { "matchDepNames": ["flaresolverr"], "overridePackageName": "flaresolverr/flaresolverr" },
     { "matchDepNames": ["glance"], "overridePackageName": "glanceapp/glance" },
