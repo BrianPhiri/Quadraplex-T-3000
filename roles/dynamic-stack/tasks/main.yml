@@ -81,6 +81,13 @@
       {{ dict(arr_apps | reject('eq', 'prowlarr') | zip(arr_apps | reject('eq', 'prowlarr') | map('extract', services) | map(attribute='api_key')))
          | combine({'mylar': vault_mylar_api_key} if 'mylar' in enabled_services and vault_mylar_api_key is defined else {}) }}
 
+- name: qBittorrent password from the vault
+  include_tasks: qbittorrent_auth.yml
+  when: "'qbittorrent' in enabled_services and vault_qbittorrent_password is defined"
+  vars:
+    qbt_arr_apps: "{{ ['sonarr', 'radarr'] | select('in', enabled_services) | select('in', services | dict2items | selectattr('value.api_key', 'defined') | map(attribute='key') | list) | list }}"
+    arr_ports: {sonarr: 8989, radarr: 7878}
+
 - name: Prowlarr disabled indexers
   include_tasks: prowlarr.yml
   when: "'prowlarr' in enabled_services and services.prowlarr.disabled_indexers is defined"

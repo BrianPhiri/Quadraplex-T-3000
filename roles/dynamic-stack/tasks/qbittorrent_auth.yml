@@ -1,0 +1,62 @@
+---
+# qBittorrent's WebUI password comes from the vault (vault_qbittorrent_password): deploy keeps
+# [WebUI] Password_PBKDF2 matching it, and writes it into Sonarr's and Radarr's qBittorrent
+# download clients (Mylar and LazyLibrarian get it via their ini_settings). qui stores it
+# encrypted: update it there by hand. Rotate = new value in the media vault, deploy media.
+- name: qBittorrent - WebUI password hash matches the vault?
+  command:
+    argv: [python3, -c, "{{ qbt_pbkdf2_py }}", "{{ stack.config_path }}/qbittorrent/qBittorrent/qBittorrent.conf"]
+    stdin: "{{ vault_qbittorrent_password }}"
+  register: qbt_hash
+  changed_when: qbt_hash.stdout != 'match'
+  no_log: true
+  vars:
+    # Verify with the stored salt; on mismatch print a new "@ByteArray(salt:hash)" value
+    # (qBittorrent: PBKDF2-HMAC-SHA512, 100000 iterations, 16-byte salt, 64-byte hash).
+    qbt_pbkdf2_py: |
+      import base64, hashlib, os, re, sys
+      pw = sys.stdin.read().rstrip('\n').encode()
+      m = re.search(r'^Password_PBKDF2="@ByteArray\(([^:]+):([^)]+)\)"', open(sys.argv[1]).read(), re.M)
+      if m and hashlib.pbkdf2_hmac('sha512', pw, base64.b64decode(m[1]), 100000) == base64.b64decode(m[2]):
+          print('match')
+      else:
+          s = os.urandom(16)
+          h = hashlib.pbkdf2_hmac('sha512', pw, s, 100000)
+          print('"@ByteArray(%s:%s)"' % (base64.b64encode(s).decode(), base64.b64encode(h).decode()))
+
+- name: qBittorrent - set WebUI password (stopped while editing)
+  when: qbt_hash is changed
+  block:
+    - command: docker stop qbittorrent
+    - community.general.ini_file:
+        path: "{{ stack.config_path }}/qbittorrent/qBittorrent/qBittorrent.conf"
+        section: WebUI
+        option: Password_PBKDF2
+        value: "{{ qbt_hash.stdout }}"
+        no_extra_spaces: true
+      no_log: true
+    - command: docker start qbittorrent
+
+# Sonarr/Radarr mask stored passwords in their API, so drift can't be seen: always write (idempotent).
+- name: "*arr - list download clients"
+  command: >-
+    docker exec {{ item }} curl -sf -H "X-Api-Key: {{ services[item].api_key }}" http://localhost:{{ arr_ports[item] }}/api/v3/downloadclient
+  loop: "{{ qbt_arr_apps }}"
+  register: arr_dl_clients
+  changed_when: false
+  no_log: true
+
+- name: "*arr - qBittorrent client password"
+  command: >-
+    docker exec -i {{ item.app }} curl -sf -o /dev/null -X PUT -H "X-Api-Key: {{ services[item.app].api_key }}"
+    -H "Content-Type: application/json" --data-binary @-
+    "http://localhost:{{ arr_ports[item.app] }}/api/v3/downloadclient/{{ item.client.id }}?forceSave=true"
+  args:
+    stdin: >-
+      {% set fs = [] %}{% for f in item.client.fields %}{% set _ = fs.append(f | combine({'value': vault_qbittorrent_password}) if f.name == 'password' else f) %}{% endfor %}{{ item.client | combine({'fields': fs}) | to_json }}
+  loop: >-
+    {% set l = [] %}{% for r in arr_dl_clients.results %}{% for c in r.stdout | from_json if c.implementation == 'QBittorrent' %}{% set _ = l.append({'app': r.item, 'client': c}) %}{% endfor %}{% endfor %}{{ l }}
+  loop_control:
+    label: "{{ item.app }}/{{ item.client.name }}"
+  changed_when: false
+  no_log: true
