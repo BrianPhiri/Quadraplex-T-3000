@@ -1,0 +1,70 @@
+---
+# compose up leaves a running container alone, so a changed file only takes effect after
+# restarting the container in `restart` (Grafana reads provisioning only at startup).
+- name: Monitoring configs
+  vars:
+    grafana_dir: "{{ stack_config.data_path }}/grafana/provisioning"
+    monitoring_configs:
+      - src: prometheus.yml.j2
+        dest: "{{ stack_config.config_path }}/prometheus/prometheus.yml"
+        enabled: "{{ 'prometheus' in services }}"
+        restart: prometheus
+      - src: grafana/datasources/prometheus.yml.j2
+        dest: "{{ grafana_dir }}/datasources/prometheus.yml"
+        enabled: "{{ 'grafana' in services and 'prometheus' in services }}"
+      - src: grafana/datasources/loki.yml.j2
+        dest: "{{ grafana_dir }}/datasources/loki.yml"
+        enabled: "{{ 'grafana' in services and 'loki' in services }}"
+      - src: grafana/dashboards/provider.yml.j2
+        dest: "{{ grafana_dir }}/dashboards/provider.yml"
+        enabled: "{{ 'grafana' in services }}"
+        restart: grafana
+      # Alert rules go live once vault_grafana_gotify_token is set (a Gotify app for Grafana).
+      - src: grafana/alerting/alerts.yml.j2
+        dest: "{{ grafana_dir }}/alerting/alerts.yml"
+        enabled: "{{ 'grafana' in services and vault_grafana_gotify_token is defined }}"
+        restart: grafana
+        mode: '0600'  # holds the Gotify token
+      - src: loki.yml.j2
+        dest: "{{ stack_config.config_path }}/loki/config.yml"
+        enabled: "{{ 'loki' in services }}"
+      - src: promtail.yml.j2
+        dest: "{{ stack_config.config_path }}/promtail/config.yml"
+        enabled: "{{ 'promtail' in services }}"
+  block:
+    - name: Monitoring config directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ stack_user_id }}"
+        group: "{{ stack_group_id }}"
+        mode: '0755'
+      loop: "{{ (monitoring_configs | selectattr('enabled') | map(attribute='dest') | map('dirname')
+                 + ([grafana_dir ~ '/dashboards/json'] if 'grafana' in services else [])) | unique }}"
+
+    - name: Deploy monitoring configs
+      template:
+        src: "configs/{{ item.src }}"
+        dest: "{{ item.dest }}"
+        owner: "{{ stack_user_id }}"
+        group: "{{ stack_group_id }}"
+        mode: "{{ item.mode | default('0644') }}"
+      loop: "{{ monitoring_configs }}"
+      loop_control:
+        label: "{{ item.dest }}"
+      when: item.enabled
+      register: monitoring_templates
+
+    # Dashboards from roles/base-stack/files/grafana/dashboards (Grafana rescans the folder itself).
+    - name: Grafana dashboard files
+      copy:
+        src: grafana/dashboards/
+        dest: "{{ grafana_dir }}/dashboards/json/"
+        owner: "{{ stack_user_id }}"
+        group: "{{ stack_group_id }}"
+        mode: '0644'
+      when: "'grafana' in services"
+
+    - name: Restart containers whose config changed
+      command: docker restart {{ item }}
+      loop: "{{ monitoring_templates.results | selectattr('changed') | map(attribute='item.restart', default='') | select | unique }}"
