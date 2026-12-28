@@ -21,7 +21,7 @@ entryPoints:
       middlewares:
         - default-headers@file
 
-# Access log goes to stdout: Promtail already ships every container's stdout to
+# Access log goes to stdout: Alloy already ships every container's stdout to
 # Loki, and Docker's json-file rotation caps it on disk.
 # Query in Grafana: {container="traefik"} | json | ClientHost != ""
 accessLog:

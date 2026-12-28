@@ -28,9 +28,14 @@
       - src: loki.yml.j2
         dest: "{{ stack_config.config_path }}/loki/config.yml"
         enabled: "{{ 'loki' in services }}"
-      - src: promtail.yml.j2
-        dest: "{{ stack_config.config_path }}/promtail/config.yml"
-        enabled: "{{ 'promtail' in services }}"
+      - src: alloy.config.alloy.j2
+        dest: "{{ stack_config.config_path }}/alloy/config.alloy"
+        enabled: "{{ 'alloy' in services }}"
+        restart: alloy
+      - src: scrutiny.yaml.j2
+        dest: "{{ stack_config.data_path }}/scrutiny/config/scrutiny.yaml"
+        enabled: "{{ 'scrutiny' in services }}"
+        restart: scrutiny
   block:
     - name: Monitoring config directories
       file:
@@ -68,3 +73,6 @@
     - name: Restart containers whose config changed
       command: docker restart {{ item }}
       loop: "{{ monitoring_templates.results | selectattr('changed') | map(attribute='item.restart', default='') | select | unique }}"
+      register: monitoring_restart
+      # A new service's container doesn't exist yet: compose up starts it with the new config.
+      failed_when: monitoring_restart.rc != 0 and 'No such container' not in monitoring_restart.stderr

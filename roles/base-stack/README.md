@@ -13,7 +13,7 @@ Given those inputs, it:
   extra `logs/` dirs for the Arr-family services and Grafana's provisioning subtree
   (`tasks/directories.yml`).
 - Renders the stack's `.env` file plus any stack-specific config files — currently the
-  utility-stack's Prometheus, Loki, Promtail configs and Grafana datasource provisioning
+  utility-stack's Prometheus, Loki, Alloy configs and Grafana datasource provisioning
   (`tasks/configs.yml`).
 - Pulls images (optional), runs `docker compose up -d`, and installs/enables a systemd unit for
   the stack (`tasks/docker-compose.yml`).

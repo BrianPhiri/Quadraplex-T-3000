@@ -1,4 +1,4 @@
-// Same labels as promtail.yml.j2 so existing Loki queries keep working.
+// Same labels Promtail used (container, compose_project, compose_service, stream), so Loki queries keep working.
 {% raw %}
 loki.write "default" {
   endpoint {

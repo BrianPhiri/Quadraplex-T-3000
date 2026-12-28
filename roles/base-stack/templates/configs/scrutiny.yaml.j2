@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+# Everything else is Scrutiny's defaults or env vars (services/scrutiny.yml.j2).
+version: 1
+devices:
+  # Toshiba SSD (sdb): reports Reallocated Sectors as a percentage (100 = best), which Scrutiny
+  # reads as 100 bad sectors. warn above fail = lower is worse: warn below 99, fail below 90.
+  # The id is the last part of the drive's page URL in Scrutiny.
+  - scrutiny_uuid: 58113456-e9ac-5d85-ba2c-7296bb3a7a81
+    attribute_overrides:
+      - protocol: ATA
+        attribute_id: "5"
+        warn_threshold: 99
+        fail_threshold: 90
