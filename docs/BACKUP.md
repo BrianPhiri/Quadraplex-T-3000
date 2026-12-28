@@ -72,10 +72,34 @@ Manual restore without Ansible: stop the container or stack, then
 
 ### Postgres
 
-Stack archives don't hold Postgres data folders; load the dump instead. With the database container
-running on an empty data folder (a fresh start):
+Stack archives don't hold Postgres data folders (today only SparkyFitness's), so restoring a stack
+does **not** bring its database back:
+
+- On a new box, the database container starts with an empty data folder.
+- On the same box, the live data folder is left as it is (tar only overwrites what's in the
+  archive), so the database is **not** rolled back to the archive date.
+
+To get the database back as it was at backup time, load the dump. This replaces the current
+database. The app must not be running while you do, or it fills the empty database first and the
+load fails half-way with "already exists" errors. For SparkyFitness, run from `/opt/utility-stack`:
 
 ```bash
-gunzip -c /mnt/media/backups/postgres/<container>_<timestamp>.sql.gz \
-  | docker exec -i <container> psql -U <POSTGRES_USER> -d postgres
+# 1. Only the database runs: stop the app, start the DB if it isn't up.
+docker compose stop sparkyfitness-server sparkyfitness-frontend
+docker compose up -d --no-deps sparkyfitness-db
+
+# 2. Drop the database (the dump creates it again). Needed if the app ever ran against it.
+docker exec sparkyfitness-db dropdb -U sparky --maintenance-db=postgres --if-exists sparkyfitness_db
+
+# 3. Load the dump. "role ... already exists" errors at the top are expected.
+gunzip -c /mnt/media/backups/postgres/sparkyfitness-db_<timestamp>.sql.gz \
+  | docker exec -i sparkyfitness-db psql -v ON_ERROR_STOP=0 -U sparky -d postgres
+
+# 4. Start the app again.
+docker compose up -d sparkyfitness-server sparkyfitness-frontend
 ```
+
+For another Postgres container, it's the same with its container name and `POSTGRES_USER` /
+`POSTGRES_DB`. `make restore ... SERVICE=sparkyfitness` doesn't work for SparkyFitness (its
+containers are named `sparkyfitness-db/-server/-frontend`); restore its files with the manual
+`tar` command above instead.
