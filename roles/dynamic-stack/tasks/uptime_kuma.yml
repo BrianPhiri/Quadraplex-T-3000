@@ -1,33 +1,64 @@
 ---
 # Monitors are created in the Kuma UI; deploy only keeps the URL of each monitor named in
 # services.uptime_kuma.monitors and drops duplicates of those names (keeps the oldest; heartbeats
-# go with ON DELETE CASCADE). Monitors named in services.uptime_kuma.removed_monitors are
-# deleted. Other monitors are left alone. sqlite3 runs as the connecting user
+# and stat_* rows go with ON DELETE CASCADE). Monitors named in services.uptime_kuma.removed_monitors
+# are deleted. Other monitors are left alone. sqlite3 runs as the connecting user
 # (owns kuma.db), with Kuma stopped while editing.
-- name: Uptime Kuma - current monitors
-  command: sqlite3 -json {{ kuma_db }} "select id, name, url, id > (select min(id) from monitor m where m.name = monitor.name) as dupe from monitor"
-  become: false
-  register: kuma_current
+#
+# Kuma 2.x migrates kuma.db on first start after a major upgrade and must not be stopped
+# mid-way (docs/UPTIME-KUMA-UPGRADE.md). So the sync only runs once the container is healthy
+# and migrateAggregateTableState is not "migrating" (Kuma stores it JSON-quoted, hence trim).
+# On 1.x that setting does not exist, so only the health check applies.
+- name: Uptime Kuma - container health
+  command: docker inspect -f {% raw %}'{{if .State.Health}}{{.State.Health.Status}}{{end}}'{% endraw %} uptime_kuma
+  register: kuma_health
   changed_when: false
+  failed_when: false
 
-- name: Uptime Kuma - apply repo monitors (stopped while editing)
-  when: kuma_delete or kuma_wrong
-  vars:
-    kuma_all: "{{ kuma_current.stdout | default('[]', true) | from_json }}"
-    kuma_rows: "{{ kuma_all | selectattr('name', 'in', monitors) | list }}"
-    kuma_delete: "{{ (kuma_rows | selectattr('dupe') | list + kuma_all | selectattr('name', 'in', removed_monitors) | list) | map(attribute='id') | list }}"
-    kuma_wrong: >-
-      {% set w = [] %}{% for r in kuma_rows if not r.dupe and r.url != monitors[r.name] %}{% set _ = w.append(r.name) %}{% endfor %}{{ w }}
+- name: Uptime Kuma - aggregate table migration state
+  command: sqlite3 -readonly {{ kuma_db }} "select trim(value, '\"') from setting where key = 'migrateAggregateTableState'"
+  become: false
+  register: kuma_migration
+  changed_when: false
+  failed_when: false
+  when: kuma_health.stdout == 'healthy'
+
+- name: Uptime Kuma - skip monitor sync while starting or migrating
+  set_fact:
+    kuma_ready: "{{ kuma_health.stdout == 'healthy' and kuma_migration.rc | default(1) == 0 and kuma_migration.stdout | default('') != 'migrating' }}"
+
+- name: Uptime Kuma - not ready
+  debug:
+    msg: "Kuma is migrating/starting (health: {{ kuma_health.stdout | default('unknown', true) }}); re-run the deploy after it finishes"
+  when: not kuma_ready
+
+- name: Uptime Kuma - monitor sync
+  when: kuma_ready
   block:
-    - command: docker stop uptime_kuma
-    - command: sqlite3 {{ kuma_db }}
+    - name: Uptime Kuma - current monitors
+      command: sqlite3 -json {{ kuma_db }} "select id, name, url, id > (select min(id) from monitor m where m.name = monitor.name) as dupe from monitor"
       become: false
-      args:
-        stdin: |
-          PRAGMA foreign_keys = ON;
-          {% if kuma_delete %}DELETE FROM monitor WHERE id IN ({{ kuma_delete | join(',') }});{% endif %}
-          {% for name in kuma_wrong %}
-          UPDATE monitor SET url = '{{ monitors[name] }}' WHERE name = '{{ name }}';
-          {% endfor %}
-    - command: docker start uptime_kuma
-  # ponytail: names/urls go into SQL unescaped; they come from the repo, not users
+      register: kuma_current
+      changed_when: false
+
+    - name: Uptime Kuma - apply repo monitors (stopped while editing)
+      when: kuma_delete or kuma_wrong
+      vars:
+        kuma_all: "{{ kuma_current.stdout | default('[]', true) | from_json }}"
+        kuma_rows: "{{ kuma_all | selectattr('name', 'in', monitors) | list }}"
+        kuma_delete: "{{ (kuma_rows | selectattr('dupe') | list + kuma_all | selectattr('name', 'in', removed_monitors) | list) | map(attribute='id') | list }}"
+        kuma_wrong: >-
+          {% set w = [] %}{% for r in kuma_rows if not r.dupe and r.url != monitors[r.name] %}{% set _ = w.append(r.name) %}{% endfor %}{{ w }}
+      block:
+        - command: docker stop -t 60 uptime_kuma
+        - command: sqlite3 {{ kuma_db }}
+          become: false
+          args:
+            stdin: |
+              PRAGMA foreign_keys = ON;
+              {% if kuma_delete %}DELETE FROM monitor WHERE id IN ({{ kuma_delete | join(',') }});{% endif %}
+              {% for name in kuma_wrong %}
+              UPDATE monitor SET url = '{{ monitors[name] }}' WHERE name = '{{ name }}';
+              {% endfor %}
+        - command: docker start uptime_kuma
+      # ponytail: names/urls go into SQL unescaped; they come from the repo, not users
