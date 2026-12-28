@@ -59,7 +59,7 @@ vault-edit: ## Edit one vault file in $EDITOR, handling decrypt/encrypt automati
 
 .PHONY: install-hooks
 install-hooks: ## Install this repo's git hooks (auto-encrypts vault.yml files before they're committed)
-	git config core.hooksDir .githooks
+	git config core.hooksPath .githooks
 	chmod +x .githooks/*
-	@echo "$(GREEN)✓ Git hooks installed$(RESET) (core.hooksDir=.githooks)"
+	@echo "$(GREEN)✓ Git hooks installed$(RESET) (core.hooksPath=.githooks)"
 	@echo "  Every clone of this repo needs to run 'make install-hooks' once - it's a local git config, not something git tracks on its own."
