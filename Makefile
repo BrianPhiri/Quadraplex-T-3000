@@ -19,14 +19,14 @@ HOST ?= all
 ANSIBLE_OPTS ?= -i inventory/hosts.yml
 
 help: ## Show this help message
-	@echo 'Docker Installation Commands:'
-	@echo ''
+	@echo 'Commands:'
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  %-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 	@echo ''
 	@echo 'Examples:'
-	@echo '  make install-docker ENV=production'
-	@echo '  make install-docker HOST=media-prod-01'
-	@echo '  make docker-test ENV=staging'
+	@echo '  make deploy STACK=media TARGET=home'
+	@echo '  make deploy-proxy TARGET=home'
+	@echo '  make secrets'
+	@echo '  make install-docker ENV=home      (docker/user targets take the host as ENV)'
 
 test-connection: ## Test connection to host
 	@echo "Testing ansible connection to host: $(HOST)"

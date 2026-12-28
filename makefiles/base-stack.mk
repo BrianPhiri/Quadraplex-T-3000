@@ -1,5 +1,5 @@
-# Ansible Stack Deployment Makefile - Environment/Profile Based
-# Usage: make deploy STACK=media ENV=production TARGET=media_host
+# Ansible stack deployment
+# Usage: make deploy STACK=media TARGET=home
 
 # Configuration
 ANSIBLE_DIR := .
@@ -10,7 +10,6 @@ STACKS_DIR := $(VARS_DIR)/stacks
 
 # Default values
 STACK ?=
-ENV ?= production
 TARGET ?=
 TAGS ?=
 SKIP_TAGS ?=
@@ -48,7 +47,7 @@ ifeq ($(CHECK),true)
 endif
 
 # Extra vars
-EXTRA_VARS := stack_type=$(STACK) environment=$(ENV) deploy_serial=$(SERIAL)
+EXTRA_VARS := stack_type=$(STACK) deploy_serial=$(SERIAL)
 ifdef TARGET
 	EXTRA_VARS += target_hosts=$(TARGET)
 endif
@@ -64,12 +63,11 @@ endif
 #
 
 .PHONY: deploy
-deploy: validate-stack validate-target ## Deploy a stack (STACK=name ENV=prod TARGET=host)
+deploy: validate-stack validate-target ## Deploy a stack (STACK=name TARGET=host)
 	@echo "$(GREEN)═══════════════════════════════════════$(RESET)"
 	@echo "$(GREEN)Deploying Stack$(RESET)"
 	@echo "$(GREEN)═══════════════════════════════════════$(RESET)"
 	@echo "$(BLUE)Stack:$(RESET)       $(STACK)"
-	@echo "$(BLUE)Environment:$(RESET) $(ENV)"
 	@echo "$(BLUE)Target:$(RESET)      $(TARGET)"
 	@echo "$(BLUE)Serial:$(RESET)      $(SERIAL)"
 	@[ -n "$(TAGS)" ] && echo "$(BLUE)Tags:$(RESET)        $(TAGS)" || true
@@ -79,7 +77,7 @@ deploy: validate-stack validate-target ## Deploy a stack (STACK=name ENV=prod TA
 		$(PLAYBOOKS_DIR)/deploy-stack.yml
 
 .PHONY: dry-run
-dry-run: ## Dry run deployment (STACK=name ENV=prod TARGET=host)
+dry-run: ## Dry run deployment (STACK=name TARGET=host)
 	@$(MAKE) deploy CHECK=true
 
 .PHONY: deploy-all
@@ -146,24 +144,16 @@ pull: validate-target require-stack-path ## Pull latest images (STACK=name TARGE
 		-a "cd $(STACK_PATH) && docker compose pull 2>/dev/null || docker-compose pull"
 
 .PHONY: update
-update: pull deploy ## Pull images and redeploy (STACK=name ENV=prod TARGET=host)
+update: pull deploy ## Pull images and redeploy (STACK=name TARGET=host)
 
 #
 # Utility Targets
 #
 
 .PHONY: list-stacks
-list-stacks: ## List all available stacks with their environments
+list-stacks: ## List all available stacks
 	@echo "$(GREEN)Available Stacks:$(RESET)"
-	@for stack in $(AVAILABLE_STACKS); do \
-		echo "$(BLUE)$$stack$(RESET)"; \
-		if [ -d "$(STACKS_DIR)/$$stack" ]; then \
-			for env_file in $(STACKS_DIR)/$$stack/*.yml; do \
-				env=$$(basename $$env_file .yml); \
-				echo "  └─ $$env"; \
-			done; \
-		fi; \
-	done
+	@for stack in $(AVAILABLE_STACKS); do echo "  $$stack"; done
 
 .PHONY: list-hosts
 list-hosts: ## List all inventory hosts and groups
@@ -171,14 +161,9 @@ list-hosts: ## List all inventory hosts and groups
 	@ansible-inventory -i $(INVENTORY) --graph
 
 .PHONY: show-config
-show-config: validate-stack ## Show stack configuration (STACK=name ENV=prod)
-	@echo "$(GREEN)Configuration for $(STACK) ($(ENV)):$(RESET)"
-	@echo ""
-	@echo "$(BLUE)Base config:$(RESET) $(STACKS_DIR)/$(STACK)/base.yml"
-	@[ -f "$(STACKS_DIR)/$(STACK)/base.yml" ] && cat $(STACKS_DIR)/$(STACK)/base.yml || echo "  File not found"
-	@echo ""
-	@echo "$(BLUE)Environment config:$(RESET) $(STACKS_DIR)/$(STACK)/$(ENV).yml"
-	@[ -f "$(STACKS_DIR)/$(STACK)/$(ENV).yml" ] && cat $(STACKS_DIR)/$(STACK)/$(ENV).yml || echo "  File not found"
+show-config: validate-stack ## Show stack configuration (STACK=name)
+	@echo "$(BLUE)$(STACKS_DIR)/$(STACK)/base.yml$(RESET)"
+	@cat $(STACKS_DIR)/$(STACK)/base.yml
 
 .PHONY: ping
 ping: ## Ping hosts (TARGET=host_pattern)
@@ -206,12 +191,7 @@ init-stack: ## Initialize new stack structure (STACK=name)
 	@echo "$(GREEN)Creating stack structure for: $(STACK)$(RESET)"
 	@mkdir -p $(STACKS_DIR)/$(STACK)
 	@echo "---\n# Base configuration for $(STACK) stack\n$(STACK)_stack_base_path: \"/opt/$(STACK)\"\n\n$(STACK)_stack:\n  base_path: \"{{ $(STACK)_stack_base_path }}\"\n  # Add your base configuration here\n\n$(STACK)_services:\n  # Add your services here" > $(STACKS_DIR)/$(STACK)/base.yml
-	@echo "---\n# Production environment overrides" > $(STACKS_DIR)/$(STACK)/production.yml
-	@echo "---\n# Staging environment overrides" > $(STACKS_DIR)/$(STACK)/staging.yml
-	@echo "$(GREEN)✓ Stack structure created at: $(STACKS_DIR)/$(STACK)$(RESET)"
-	@echo "  - base.yml"
-	@echo "  - production.yml"
-	@echo "  - staging.yml"
+	@echo "$(GREEN)✓ Created $(STACKS_DIR)/$(STACK)/base.yml$(RESET)"
 
 #
 # Validation Helpers
@@ -221,7 +201,7 @@ init-stack: ## Initialize new stack structure (STACK=name)
 validate-stack:
 	@if [ -z "$(STACK)" ]; then \
 		echo "$(RED)Error: STACK parameter required$(RESET)"; \
-		echo "Usage: make deploy STACK=media ENV=production TARGET=host"; \
+		echo "Usage: make deploy STACK=media TARGET=home"; \
 		echo ""; \
 		echo "Available stacks:"; \
 		for stack in $(AVAILABLE_STACKS); do echo "  - $$stack"; done; \
@@ -262,58 +242,5 @@ require-stack-path:
 		echo "Make sure $(STACK)_stack_base_path is defined in your stack vars"; \
 		exit 1; \
 	fi
-
-#
-# Help
-#
-
-.PHONY: help
-help: ## Show this help message
-	@echo "$(GREEN)╔════════════════════════════════════════════════════════╗$(RESET)"
-	@echo "$(GREEN)║         Ansible Stack Management (Profile-Based)       ║$(RESET)"
-	@echo "$(GREEN)╚════════════════════════════════════════════════════════╝$(RESET)"
-	@echo ""
-	@echo "$(BLUE)Quick Start:$(RESET)"
-	@echo "  make deploy STACK=media ENV=production TARGET=media_host"
-	@echo "  make status STACK=media TARGET=media_host"
-	@echo "  make logs STACK=media TARGET=media_host SERVICE=sonarr"
-	@echo ""
-	@echo "$(BLUE)Available Commands:$(RESET)"
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
-		awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-20s$(RESET) %s\n", $$1, $$2}'
-	@echo ""
-	@echo "$(BLUE)Parameters:$(RESET)"
-	@echo "  STACK      Stack name (required for most commands)"
-	@echo "  ENV        Environment: production, staging (default: production)"
-	@echo "  TARGET     Target host(s) or group (required for operations)"
-	@echo "  TAGS       Ansible tags to run (comma-separated)"
-	@echo "  SKIP_TAGS  Ansible tags to skip (comma-separated)"
-	@echo "  SERIAL     Deploy to N hosts at a time (default: 1)"
-	@echo "  SERVICE    Specific service for logs/restart"
-	@echo "  TAIL       Number of log lines (default: 50)"
-	@echo "  VERBOSE    Ansible verbosity: v, vv, vvv, or vvvv"
-	@echo "  CHECK      Set to 'true' for dry-run mode"
-	@echo ""
-	@echo "$(BLUE)Examples:$(RESET)"
-	@echo "  # Deploy media stack to production"
-	@echo "  make deploy STACK=media ENV=production TARGET=media_host"
-	@echo ""
-	@echo "  # Deploy to staging environment"
-	@echo "  make deploy STACK=automation ENV=staging TARGET=test_server"
-	@echo ""
-	@echo "  # Dry run deployment"
-	@echo "  make dry-run STACK=media ENV=production TARGET=media_host"
-	@echo ""
-	@echo "  # Deploy with specific tags"
-	@echo "  make deploy STACK=media TARGET=media_host TAGS=config,network"
-	@echo ""
-	@echo "  # View service logs"
-	@echo "  make logs STACK=media TARGET=media_host SERVICE=sonarr TAIL=100"
-	@echo ""
-	@echo "  # Restart specific service"
-	@echo "  make restart STACK=media TARGET=media_host SERVICE=radarr"
-	@echo ""
-	@echo "  # Update stack (pull + deploy)"
-	@echo "  make update STACK=media ENV=production TARGET=media_host"
 
 .DEFAULT_GOAL := help

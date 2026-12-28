@@ -6,7 +6,6 @@
   vars_files:
     - ../vars/versions.yml
     - "../vars/stacks/{{ stack_type }}/base.yml"
-#    - "../vars/stacks/{{ stack_type }}/{{ environment | default('production') }}.yml"
   vars:
     stack_name: "{{ stack_type }}-stack"
     services: "{{ lookup('vars', stack_type + '_services') }}"
