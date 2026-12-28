@@ -113,3 +113,33 @@
             sqlite3 "{{ profilarr_db }}" "{% for t, k in arr_client_keys.items() if t in ['sonarr', 'radarr'] %}update arr_instances set api_key='{{ k }}' where type='{{ t }}';{% endfor %}"
           no_log: true
         - command: docker start profilarr
+
+# LazyLibrarian's Torznab indexers point at Prowlarr ("host = http://prowlarr:9696/<id>/api"
+# followed by "api = <Prowlarr key>"). It rewrites config.ini on shutdown: edit only on drift,
+# stopped meanwhile.
+- name: LazyLibrarian - Prowlarr key in Torznab indexers
+  when: "'lazylibrarian' in enabled_services and 'prowlarr' in arr_apps"
+  vars:
+    ll_ini: "{{ stack.config_path }}/lazylibrarian/config.ini"
+    ll_regexp: '(\nhost = http://prowlarr:9696/[^\n]*\napi = )[^\n]*'
+    ll_replace: '\g<1>{{ services.prowlarr.api_key }}'
+  block:
+    - name: LazyLibrarian - check Torznab keys
+      replace:
+        path: "{{ ll_ini }}"
+        regexp: "{{ ll_regexp }}"
+        replace: "{{ ll_replace }}"
+      check_mode: true
+      register: ll_check
+      no_log: true
+
+    - name: LazyLibrarian - update Torznab keys (stopped while editing)
+      when: ll_check is changed
+      block:
+        - command: docker stop lazylibrarian
+        - replace:
+            path: "{{ ll_ini }}"
+            regexp: "{{ ll_regexp }}"
+            replace: "{{ ll_replace }}"
+          no_log: true
+        - command: docker start lazylibrarian
