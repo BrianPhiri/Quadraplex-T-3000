@@ -10,9 +10,14 @@
 2. **Copies databases safely.** It finds every SQLite database in a stack automatically and copies it
    with `sqlite3 .backup`, which is safe while the app is running, then integrity-checks the copy.
    Files sqlite3 can't open (BoltDB, for example) are copied as-is. Any running Postgres container is
-   dumped with `pg_dumpall` to `/mnt/media/backups/postgres/`.
+   dumped first with `pg_dumpall` to `/mnt/media/backups/postgres/`; when its dump works, its raw
+   data folder (for example `data/sparkyfitness/postgresql`) is left out of the stack archive,
+   because files copied from a running database can't be trusted. If the dump fails, the raw
+   folder is kept and the run alerts.
 3. **Skips caches.** Caches, logs, artwork/metadata and Prometheus/Loki history are left out (see
    `backup_excludes` in `roles/backup/defaults/main.yml`).
+   If a file disappears while it is being copied (an app deleting a temp file, rsync code 24), the
+   run logs a warning and keeps the archive; any other copy error fails the stack.
 4. **Applies local retention.** Local archives older than `backup_retention_local` (14) days are deleted.
 5. **Copies to S3.** Archives are copied, not mirrored, to `s3backup:quadraplex-t-3000-home-media-backup/<host>/`, and
    S3 keeps them for `backup_retention_remote` (3) days.
@@ -53,11 +58,24 @@ make restore-dry-run STACK=media SERVICE=mylar TARGET=home      # preview
 make restore STACK=media SERVICE=mylar TARGET=home               # newest archive
 make restore STACK=media SERVICE=mylar DATE=20261011 TARGET=home
 make restore STACK=media TARGET=home                             # whole stack
-make restore STACK=media DATE=20261011 FROM_S3=true TARGET=home  # fetch from S3 first
+make restore STACK=media FROM_S3=true TARGET=home                # fetch the newest archive from S3
+make restore STACK=media DATE=20261011 FROM_S3=true TARGET=home  # fetch that date's archive from S3
 ```
+
+With `FROM_S3=true`, only the one archive being restored is downloaded.
 
 With `SERVICE`, only `configs/<service>` and `data/<service>` are restored, with that container
 stopped. Without it, the whole stack is stopped (`<stack>-stack.service`), restored and restarted.
 
 Manual restore without Ansible: stop the container or stack, then
 `tar -xzf <archive> -C /opt/<stack dir> ./configs/<service>`.
+
+### Postgres
+
+Stack archives don't hold Postgres data folders; load the dump instead. With the database container
+running on an empty data folder (a fresh start):
+
+```bash
+gunzip -c /mnt/media/backups/postgres/<container>_<timestamp>.sql.gz \
+  | docker exec -i <container> psql -U <POSTGRES_USER> -d postgres
+```
