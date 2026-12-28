@@ -1,6 +1,13 @@
 cadvisor:
   image: ghcr.io/google/cadvisor:{{ services.cadvisor.version }}
   container_name: cadvisor
+  # Memory/CPU trim: Docker containers only, 30s housekeeping, no container labels copied onto
+  # every series, and the defaults' disabled collectors plus percpu/app/perf_event.
+  command:
+    - --docker_only=true
+    - --housekeeping_interval=30s
+    - --store_container_labels=false
+    - --disable_metrics=advtcp,app,cpu_topology,cpuset,hugetlb,memory_numa,percpu,perf_event,process,referenced_memory,resctrl,sched,tcp,udp
   environment:
     - PUID={{ stack_config.user_id }}
     - PGID={{ stack_config.group_id }}

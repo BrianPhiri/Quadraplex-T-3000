@@ -176,9 +176,11 @@ facts: validate-target ## Gather facts from target (TARGET=host)
 .PHONY: check-syntax
 check-syntax: ## Check playbook syntax (stack + proxy playbooks)
 	@echo "$(BLUE)Checking stack playbook syntax...$(RESET)"
-	@ansible-playbook -i $(INVENTORY) --syntax-check $(PLAYBOOKS_DIR)/deploy-stack.yml
+	@for s in $(AVAILABLE_STACKS); do \
+		ansible-playbook -i $(INVENTORY) --syntax-check -e target_hosts=all -e stack_type=$$s $(PLAYBOOKS_DIR)/deploy-stack.yml || exit 1; \
+	done
 	@echo "$(BLUE)Checking proxy playbook syntax...$(RESET)"
-	@ansible-playbook -i $(INVENTORY) --syntax-check $(PLAYBOOKS_DIR)/deploy-proxy.yml
+	@ansible-playbook -i $(INVENTORY) --syntax-check -e target_hosts=all $(PLAYBOOKS_DIR)/deploy-proxy.yml
 	@echo "$(GREEN)✓ All syntax checks passed$(RESET)"
 
 .PHONY: init-stack

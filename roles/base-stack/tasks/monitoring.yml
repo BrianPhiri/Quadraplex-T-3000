@@ -12,6 +12,7 @@
       - src: grafana/datasources/prometheus.yml.j2
         dest: "{{ grafana_dir }}/datasources/prometheus.yml"
         enabled: "{{ 'grafana' in services and 'prometheus' in services }}"
+        restart: grafana
       - src: grafana/datasources/loki.yml.j2
         dest: "{{ grafana_dir }}/datasources/loki.yml"
         enabled: "{{ 'grafana' in services and 'loki' in services }}"
