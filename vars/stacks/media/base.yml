@@ -70,6 +70,7 @@ media_services:
   prowlarr:
     enabled: true
     secret_files: [prowlarr/config.xml]  # hold API key / password: 0600 (container runs as the owner, PUID)
+    api_key: "{{ vault_prowlarr_api_key }}"  # pinned in config.xml + pushed to its clients (arr_keys.yml)
     version: "{{ media_stack.versions.prowlarr | default('latest') }}"
     networks:
       - traefik_net
@@ -82,6 +83,7 @@ media_services:
   sonarr:
     enabled: true
     secret_files: [sonarr/config.xml]  # hold API key / password: 0600 (container runs as the owner, PUID)
+    api_key: "{{ vault_sonarr_api_key }}"  # pinned in config.xml + pushed to its clients (arr_keys.yml)
     version: "{{ media_stack.versions.sonarr | default('latest') }}"
     networks:
       - traefik_net
@@ -92,6 +94,7 @@ media_services:
   radarr:
     enabled: true
     secret_files: [radarr/config.xml]  # hold API key / password: 0600 (container runs as the owner, PUID)
+    api_key: "{{ vault_radarr_api_key }}"  # pinned in config.xml + pushed to its clients (arr_keys.yml)
     version: "{{ media_stack.versions.radarr | default('latest') }}"
     networks:
       - traefik_net
@@ -216,6 +219,8 @@ media_services:
         post_processing: "True"
         enable_check_folder: "True"
         check_folder: /downloads/comics
+      API:
+        api_key: "{{ vault_mylar_api_key }}"  # Prowlarr pushes indexers with it (arr_keys.yml)
       CV:
         comicvine_api: "{{ vault_comicvine_api_key }}"
       Client:

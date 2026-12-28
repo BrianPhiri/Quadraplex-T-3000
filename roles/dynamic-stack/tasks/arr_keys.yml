@@ -1,0 +1,115 @@
+---
+# *arr API keys come from the vault (services.<app>.api_key; Mylar's via its ini_settings).
+# Each app keeps its key in config.xml, so deploy writes the vault value there (restart on
+# change; anything reading config.xml keeps working) and then pushes the keys to the apps that
+# call them: Prowlarr's app connections, Seerr and Profilarr.
+# Rotate: new value (openssl rand -hex 16) in vars/stacks/media/vault.yml, deploy media.
+- name: "*arr - pin API key in config.xml"
+  replace:
+    path: "{{ stack.config_path }}/{{ item }}/config.xml"
+    regexp: '<ApiKey>[^<]*</ApiKey>'
+    replace: "<ApiKey>{{ services[item].api_key }}</ApiKey>"
+  loop: "{{ arr_apps }}"
+  register: arr_key_files
+  no_log: true
+
+- name: "*arr - restart apps whose key changed"
+  command: docker restart {{ item }}
+  loop: "{{ arr_key_files.results | selectattr('changed') | map(attribute='item') | list }}"
+
+- name: "*arr - wait for API with the vault key"
+  command: >-
+    docker exec {{ item }} curl -sf -o /dev/null -H "X-Api-Key: {{ services[item].api_key }}"
+    http://localhost:{{ arr_ports[item] }}/api/{{ 'v1' if item == 'prowlarr' else 'v3' }}/system/status
+  loop: "{{ arr_apps }}"
+  register: arr_up
+  until: arr_up.rc == 0
+  retries: 30
+  delay: 5
+  changed_when: false
+  no_log: true
+
+# Prowlarr masks stored keys in its API, so drift can't be seen: always write them (idempotent).
+- name: Prowlarr - app connections
+  when: "'prowlarr' in arr_apps"
+  block:
+    - name: Prowlarr - list app connections
+      command: >-
+        docker exec prowlarr curl -sf -H "X-Api-Key: {{ services.prowlarr.api_key }}" http://localhost:9696/api/v1/applications
+      register: prowlarr_apps
+      changed_when: false
+      no_log: true
+
+    - name: Prowlarr - set each app's API key
+      command: >-
+        docker exec -i prowlarr curl -sf -o /dev/null -X PUT -H "X-Api-Key: {{ services.prowlarr.api_key }}"
+        -H "Content-Type: application/json" --data-binary @-
+        "http://localhost:9696/api/v1/applications/{{ item.id }}?forceSave=true"
+      args:
+        stdin: >-
+          {% set fs = [] %}{% for f in item.fields %}{% set _ = fs.append(f | combine({'value': arr_client_keys[item.implementation | lower]}) if f.name == 'apiKey' else f) %}{% endfor %}{{ item | combine({'fields': fs}) | to_json }}
+      loop: "{{ prowlarr_apps.stdout | from_json | selectattr('implementation', 'in', arr_client_keys | map('capitalize') | list) | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: false
+      no_log: true
+
+    # Indexers Prowlarr pushed into Sonarr/Radarr carry Prowlarr's own key.
+    - name: Prowlarr - resync indexers into the apps (its key changed)
+      command: >-
+        docker exec prowlarr curl -sf -o /dev/null -X POST -H "X-Api-Key: {{ services.prowlarr.api_key }}"
+        -H "Content-Type: application/json" -d '{"name":"ApplicationIndexerSync","forceSync":true}'
+        http://localhost:9696/api/v1/command
+      when: "'prowlarr' in (arr_key_files.results | selectattr('changed') | map(attribute='item'))"
+      no_log: true
+
+# Seerr: one Sonarr and one Radarr entry, both ours. Edited only on drift, stopped meanwhile.
+- name: Seerr - *arr keys
+  when: "'seerr' in enabled_services"
+  block:
+    - name: Seerr - read settings.json
+      slurp:
+        path: "{{ stack.config_path }}/seerr/settings.json"
+      register: seerr_raw
+      failed_when: false
+      no_log: true
+
+    - name: Seerr - update *arr keys (stopped while editing)
+      when: seerr_raw.content is defined and seerr_new != seerr_old
+      vars:
+        seerr_old: "{{ seerr_raw.content | b64decode | from_json }}"
+        seerr_new: >-
+          {{ seerr_old | combine({
+               'sonarr': (seerr_old.sonarr | default([]) | map('combine', {'apiKey': arr_client_keys.sonarr}) | list) if 'sonarr' in arr_client_keys else seerr_old.sonarr | default([]),
+               'radarr': (seerr_old.radarr | default([]) | map('combine', {'apiKey': arr_client_keys.radarr}) | list) if 'radarr' in arr_client_keys else seerr_old.radarr | default([])}) }}
+      block:
+        - command: docker stop seerr
+        - copy:
+            content: "{{ seerr_new | to_nice_json(indent=1) }}"
+            dest: "{{ stack.config_path }}/seerr/settings.json"
+          no_log: true
+        - command: docker start seerr
+
+# Profilarr stores the keys in its SQLite DB (arr_instances.type = sonarr|radarr).
+- name: Profilarr - *arr keys
+  when: "'profilarr' in enabled_services"
+  vars:
+    profilarr_db: "{{ stack.config_path }}/profilarr/data/profilarr.db"
+    profilarr_stale: >-
+      {% for t, k in arr_client_keys.items() if t in ['sonarr', 'radarr'] %}(type='{{ t }}' and api_key!='{{ k }}'){{ ' or ' if not loop.last }}{% endfor %}
+  block:
+    - name: Profilarr - stale keys
+      command: sqlite3 -readonly "{{ profilarr_db }}" "select count(*) from arr_instances where {{ profilarr_stale }}"
+      register: profilarr_count
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    - name: Profilarr - update keys (stopped while editing)
+      when: profilarr_count.rc == 0 and profilarr_count.stdout | int > 0
+      block:
+        - command: docker stop profilarr
+        - command: >-
+            sqlite3 "{{ profilarr_db }}" "{% for t, k in arr_client_keys.items() if t in ['sonarr', 'radarr'] %}update arr_instances set api_key='{{ k }}' where type='{{ t }}';{% endfor %}"
+          no_log: true
+        - command: docker start profilarr

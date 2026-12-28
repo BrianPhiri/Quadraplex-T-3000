@@ -70,6 +70,17 @@
     mode: '0775'
   when: "'audiobookshelf' in enabled_services"
 
+- name: "*arr API keys from the vault"
+  include_tasks: arr_keys.yml
+  when: arr_apps | length > 0
+  vars:
+    arr_apps: "{{ ['prowlarr', 'sonarr', 'radarr'] | select('in', enabled_services) | select('in', services | dict2items | selectattr('value.api_key', 'defined') | map(attribute='key') | list) | list }}"
+    arr_ports: {prowlarr: 9696, sonarr: 8989, radarr: 7878}
+    # The keys other apps use to call each app (Prowlarr, Seerr, Profilarr are the callers)
+    arr_client_keys: >-
+      {{ dict(arr_apps | reject('eq', 'prowlarr') | zip(arr_apps | reject('eq', 'prowlarr') | map('extract', services) | map(attribute='api_key')))
+         | combine({'mylar': vault_mylar_api_key} if 'mylar' in enabled_services and vault_mylar_api_key is defined else {}) }}
+
 - name: Prowlarr disabled indexers
   include_tasks: prowlarr.yml
   when: "'prowlarr' in enabled_services and services.prowlarr.disabled_indexers is defined"
