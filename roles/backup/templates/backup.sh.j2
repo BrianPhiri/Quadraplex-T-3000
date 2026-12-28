@@ -1,15 +1,31 @@
 #!/bin/bash
 # {{ ansible_managed }}
-# Usage: quadraplex-backup [daily|s3]
-#   daily - per-stack tarball of configs + data (SQLite copied safely via .backup,
-#           Postgres via pg_dumpall), then local retention, then copy to S3 if enabled.
-#   s3    - only copy {{ backup_base_dir }} to S3.
+# Usage: quadraplex-backup [daily|s3|verify|test-restore|alert-test]
+#   daily        - per-stack tarball of configs + data (SQLite copied safely via .backup,
+#                  Postgres via pg_dumpall), then local retention, then copy to S3 if enabled.
+#   s3           - only copy {{ backup_base_dir }} to S3.
+#   verify [max_age_hours]
+#                - check the newest off-site archive of every stack (and running Postgres):
+#                  it exists, is younger than max_age_hours ({{ backup_verify_max_age_hours }}),
+#                  and has a sensible size. Read-only.
+#   test-restore [stack] [service]
+#                - download the newest off-site archive of <stack> (default {{ backup_test_restore_stack }}),
+#                  extract <service> (default {{ backup_test_restore_service }}; "all" = whole stack)
+#                  into a temp dir and compare checksums. Only reads live data; the temp
+#                  dir is deleted afterwards.
+#   alert-test   - take the normal failure path (log FAILED, Gotify alert, exit 1)
+#                  without doing anything else, to prove alerts arrive.
 # Restore a stack: stop it, then `tar -xzf <stack>_<ts>.tar.gz -C /opt/<stack dir>`.
 set -uo pipefail
 
 BASE="{{ backup_base_dir }}"
 TS=$(date +%Y%m%dT%H%M%S)
+MODE="${1:-daily}"
 FAILED=()
+NOTIFIED=
+CLEANUP_DIR=
+REMOTE="{{ backup_s3_remote_name }}:{{ backup_s3_bucket }}/{{ backup_s3_path_prefix }}/"
+RCLONE="{{ backup_rclone_bin }}"
 
 log() { echo "[$(date '+%F %T')] $*"; }
 
@@ -20,9 +36,24 @@ notify() {
     --form-string "title=$1" --form-string "message=$2" --form-string "priority=8" \
     "{{ gotify_alerts_url }}/message" || log "gotify notification failed"
 {% else %}
-  :
+  log "gotify alerts are off (no vault_gotify_alerts_token): not sent: $1"
 {% endif %}
+  NOTIFIED=1
 }
+
+# Alert on any non-zero exit of a scheduled run, not just the failures collected in
+# FAILED: a crash, an unbound variable, or systemd's TimeoutStartSec killing the run.
+on_exit() {
+  local rc=$?
+  [ -z "$CLEANUP_DIR" ] || rm -rf "$CLEANUP_DIR"
+  case "$MODE" in daily|s3) ;; *) return ;; esac
+  if [ "$rc" -ne 0 ] && [ -z "$NOTIFIED" ]; then
+    log "FAILED: $MODE run exited with code $rc"
+    notify "Backup failed on $(hostname)" "$MODE run exited with code $rc; see journalctl -u backup-daily"
+  fi
+}
+trap on_exit EXIT
+trap 'log "terminated by signal"; exit 143' TERM INT
 
 backup_stack() {
   local name=$1 dir=$2
@@ -76,16 +107,149 @@ backup_postgres() {
 sync_s3() {
 {% if backup_s3_enabled %}
   # copy (not sync): S3 keeps {{ backup_retention_remote }} days even after local copies age out.
-  local remote="{{ backup_s3_remote_name }}:{{ backup_s3_bucket }}/{{ backup_s3_path_prefix }}/"
-  {{ backup_rclone_bin }} copy "$BASE/" "$remote" --exclude '.staging/**' --log-level NOTICE \
-    && {{ backup_rclone_bin }} delete "$remote" --min-age {{ backup_retention_remote }}d --log-level NOTICE \
+  $RCLONE copy "$BASE/" "$REMOTE" --exclude '.staging/**' --log-level NOTICE \
+    && $RCLONE delete "$REMOTE" --min-age {{ backup_retention_remote }}d --log-level NOTICE \
     && log "ok s3 sync" || FAILED+=("s3 sync")
 {% else %}
   log "s3 disabled"
 {% endif %}
 }
 
-case "${1:-daily}" in
+# Archive names are <key>_<YYYYmmddTHHMMSS>.<tar|sql>.gz; the timestamp is host local time.
+archive_epoch() {
+  local ts
+  ts=$(sed -E 's/^.*_([0-9]{8})T([0-9]{2})([0-9]{2})([0-9]{2})\.(tar|sql)\.gz$/\1 \2:\3:\4/' <<< "$1")
+  date -d "$ts" +%s 2>/dev/null
+}
+
+# verify: the newest off-site archive per stack exists, is fresh and has a sensible size.
+verify_one() {
+  local dir=$1 key=$2 max_age_h=$3 listing newest prev size prev_size age_h local_file
+  # "size|name" for this key's archives, oldest first (the timestamp sorts lexically).
+  listing=$(grep -E "\|${key}_[0-9]{8}T[0-9]{6}\.(tar|sql)\.gz$" <<< "${LISTINGS[$dir]}" | sort -t'|' -k2)
+  newest=$(tail -n1 <<< "$listing")
+  if [ -z "$newest" ]; then
+    log "FAIL $dir/$key: no archive off-site"; VERIFY_FAILS+=("$dir/$key missing"); return
+  fi
+  size=${newest%%|*}; newest=${newest#*|}
+  age_h=$(( ($(date +%s) - $(archive_epoch "$newest")) / 3600 ))
+  local problems=()
+  [ "$age_h" -lt "$max_age_h" ] || problems+=("${age_h}h old (limit ${max_age_h}h)")
+  [ "$size" -ge {{ backup_verify_min_bytes }} ] || problems+=("only $size bytes")
+  local_file="$BASE/$dir/$newest"
+  if [ -f "$local_file" ] && [ "$(stat -c %s "$local_file")" != "$size" ]; then
+    problems+=("off-site size $size != local size $(stat -c %s "$local_file")")
+  fi
+  prev=$(tail -n2 <<< "$listing" | head -n1)
+  if [ "$prev" != "$size|$newest" ]; then
+    prev_size=${prev%%|*}
+    [ $(( size * 100 )) -ge $(( prev_size * {{ backup_verify_min_ratio_percent }} )) ] \
+      || problems+=("shrank to $size bytes from $prev_size (below {{ backup_verify_min_ratio_percent }}%)")
+  fi
+  if [ -n "${problems[*]-}" ]; then
+    log "FAIL $dir/$newest: $(printf '%s; ' "${problems[@]}")"; VERIFY_FAILS+=("$dir/$key")
+  else
+    log "ok   $dir/$newest  $(numfmt --to=iec "$size")  ${age_h}h old"
+  fi
+}
+
+verify() {
+  local max_age_h=${1:-{{ backup_verify_max_age_hours }}} dir out
+  declare -gA LISTINGS=()
+  VERIFY_FAILS=()
+  log "verify: newest off-site archives under $REMOTE (max age ${max_age_h}h)"
+  for dir in {{ backup_stacks | map(attribute='name') | join(' ') }} postgres; do
+    if ! out=$($RCLONE lsf "$REMOTE$dir/" --files-only --format sp --separator '|' 2>&1); then
+      # A missing postgres dir just means no Postgres has been dumped yet.
+      [ "$dir" = postgres ] && continue
+      log "FAIL $dir: cannot list off-site archives:"; sed 's/^/       /' <<< "$out"
+      VERIFY_FAILS+=("$dir unreadable"); continue
+    fi
+    LISTINGS[$dir]=$out
+  done
+{% for s in backup_stacks %}
+  [ -d "{{ s.path }}" ] && [ -n "${LISTINGS[{{ s.name }}]+set}" ] && verify_one {{ s.name }} {{ s.name }} "$max_age_h"
+{% endfor %}
+  # Every Postgres container running now should have a fresh dump off-site.
+  while read -r c; do
+    if [ -n "${LISTINGS[postgres]+set}" ]; then verify_one postgres "$c" "$max_age_h"
+    else log "FAIL postgres/$c: no dumps off-site"; VERIFY_FAILS+=("postgres/$c missing"); fi
+  done < <(docker ps --format '{% raw %}{{.Names}} {{.Image}}{% endraw %}' | awk '$2 ~ /postgres/ {print $1}')
+
+  if [ -n "${VERIFY_FAILS[*]-}" ]; then
+    log "VERIFY FAILED: ${VERIFY_FAILS[*]}"; return 1
+  fi
+  log "VERIFY OK"
+}
+
+# test-restore: restore one service from the newest off-site archive into a temp dir under
+# $BASE/.staging (excluded from the S3 copy and local retention) and compare checksums.
+# Live data is only read, never written.
+test_restore() {
+  local stack=${1:-{{ backup_test_restore_stack }}} svc=${2:-{{ backup_test_restore_service }}} live tmp newest
+  case "$stack" in
+{% for s in backup_stacks %}
+    {{ s.name }}) live={{ s.path }} ;;
+{% endfor %}
+    *) log "unknown stack '$stack' (one of: {{ backup_stacks | map(attribute='name') | join(', ') }})"; return 2 ;;
+  esac
+  mkdir -p "$BASE/.staging"
+  tmp=$(mktemp -d "$BASE/.staging/restore-test.XXXXXX") || return 1
+  chmod 700 "$tmp"; CLEANUP_DIR=$tmp
+
+  newest=$($RCLONE lsf "$REMOTE$stack/" --files-only --include "${stack}_*.tar.gz" | sort | tail -n1) || return 1
+  [ -n "$newest" ] || { log "FAIL: no off-site archive for $stack"; return 1; }
+  log "test-restore: $svc from off-site $stack/$newest"
+  $RCLONE copyto "$REMOTE$stack/$newest" "$tmp/$newest" --log-level NOTICE || { log "FAIL: download"; return 1; }
+
+  local sha_remote sha_local fails=0
+  sha_remote=$(sha256sum "$tmp/$newest" | cut -d' ' -f1)
+  if [ -f "$BASE/$stack/$newest" ]; then
+    sha_local=$(sha256sum "$BASE/$stack/$newest" | cut -d' ' -f1)
+    if [ "$sha_remote" = "$sha_local" ]; then log "ok   archive sha256 matches the local copy ($sha_remote)"
+    else log "FAIL archive sha256 differs: off-site $sha_remote, local $sha_local"; fails=$((fails+1)); fi
+  else
+    log "note archive no longer kept locally; skipping off-site vs local sha256 (off-site $sha_remote)"
+  fi
+
+  tar -tzf "$tmp/$newest" >/dev/null 2>&1 || { log "FAIL: $newest is corrupt (gzip/tar check failed)"; return 1; }
+
+  local paths=(.) ; [ "$svc" = all ] || paths=("./configs/$svc" "./data/$svc")
+  mkdir "$tmp/root"
+  local p extracted=0
+  for p in "${paths[@]}"; do
+    tar -xzf "$tmp/$newest" -C "$tmp/root" "$p" 2>/dev/null && extracted=1
+  done
+  [ "$extracted" = 1 ] || { log "FAIL: ${paths[*]} not found in $newest"; return 1; }
+
+  # Restored file vs live file: a live file with the same size and mtime was not changed
+  # since the backup, so its sha256 must match. SQLite DBs are copies made with .backup
+  # (different bytes by design), so they get an integrity check instead.
+  local f rel restored=0 same=0 changed=0 dbs=0 bad=()
+  while IFS= read -r -d '' f; do
+    rel=${f#"$tmp/root/"}; restored=$((restored+1))
+    case "$f" in
+      *.db|*.sqlite|*.sqlite3)
+        if [ "$(sqlite3 -readonly "$f" 'PRAGMA integrity_check;' 2>/dev/null)" = ok ]; then
+          dbs=$((dbs+1)); log "ok   sqlite integrity_check: $rel"; continue
+        fi ;;  # not SQLite (e.g. BoltDB): fall through to the checksum comparison
+    esac
+    if [ -f "$live/$rel" ] && [ "$(stat -c '%s %Y' "$f")" = "$(stat -c '%s %Y' "$live/$rel")" ]; then
+      if [ "$(sha256sum < "$f")" = "$(sha256sum < "$live/$rel")" ]; then same=$((same+1))
+      else bad+=("$rel"); fi
+    else
+      changed=$((changed+1))
+    fi
+  done < <(find "$tmp/root" -type f -print0)
+
+  log "restored $restored files: $same match live by sha256, $dbs SQLite DBs pass integrity_check, $changed changed/removed since the backup (not compared)"
+  for f in "${bad[@]}"; do log "FAIL sha256 differs although size and mtime match: $f"; done
+  [ -z "${bad[*]-}" ] || fails=$((fails+1))
+  [ $((same + dbs)) -gt 0 ] || { log "FAIL nothing could be verified"; fails=$((fails+1)); }
+  [ "$fails" -eq 0 ] && log "TEST-RESTORE OK" || { log "TEST-RESTORE FAILED"; return 1; }
+}
+
+case "$MODE" in
   daily)
 {% for s in backup_stacks %}
     backup_stack {{ s.name }} {{ s.path }}
@@ -95,7 +259,10 @@ case "${1:-daily}" in
     sync_s3
     ;;
   s3) sync_s3 ;;
-  *) echo "usage: $0 [daily|s3]"; exit 2 ;;
+  verify) verify "${2:-}"; exit ;;
+  test-restore) test_restore "${2:-}" "${3:-}"; exit ;;
+  alert-test) FAILED+=("alert test (deliberate failure, nothing was backed up or changed)") ;;
+  *) echo "usage: $0 [daily|s3|verify [max_age_hours]|test-restore [stack] [service]|alert-test]"; exit 2 ;;
 esac
 
 if [ -n "${FAILED[*]-}" ]; then

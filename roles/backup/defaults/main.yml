@@ -14,6 +14,18 @@ backup_s3_remote_name: "s3backup"
 backup_s3_bucket: "quadraplex-backups"
 backup_s3_path_prefix: "{{ inventory_hostname }}"
 
+# `quadraplex-backup verify`: the newest off-site archive of each stack must be younger
+# than this (the timer runs at 02:00, so a check just before 02:00 sees a ~24h-old one),
+# at least this many bytes, and at least this % of the previous archive's size.
+backup_verify_max_age_hours: 24
+backup_verify_min_bytes: 4096
+backup_verify_min_ratio_percent: 50
+
+# `quadraplex-backup test-restore` default sample: a container name in the stack's
+# configs/ + data/ folders ("all" = the whole stack).
+backup_test_restore_stack: utility
+backup_test_restore_service: vaultwarden
+
 # Rclone runs via the official Docker image rather than a host-installed binary,
 # consistent with how every other piece of software in this repo runs.
 backup_rclone_config_dir: "/root/.config/rclone"

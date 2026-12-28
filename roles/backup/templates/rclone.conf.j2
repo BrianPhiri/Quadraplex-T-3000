@@ -8,6 +8,8 @@ secret_access_key = {{ backup_s3_secret_key }}
 endpoint = {{ backup_s3_endpoint }}
 region = {{ backup_s3_region | default('us-east-1') }}
 acl = private
+# The B2 key is scoped to this one bucket and can't create buckets; don't try.
+no_check_bucket = true
 server_side_encryption = {{ backup_s3_encryption | default('AES256') }}
 storage_class = {{ backup_s3_storage_class | default('STANDARD') }}
 

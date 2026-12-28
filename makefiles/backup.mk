@@ -1,6 +1,6 @@
 # Backup and restore. The backup itself is /usr/local/bin/quadraplex-backup on the host,
 # run daily at 02:00 by backup-daily.timer; these targets install it, run it, or restore.
-.PHONY: backup-setup backup backup-s3 backup-status backup-logs restore restore-dry-run restore-list s3-test
+.PHONY: backup-setup backup backup-s3 backup-status backup-logs restore restore-dry-run restore-list s3-test verify test-restore backup-alert-test
 
 STACK ?=
 SERVICE ?=
@@ -36,6 +36,16 @@ restore-dry-run: ## Preview a restore without changing anything (same args as re
 restore-list: ## List backup archives (TARGET=host [STACK=media])
 	ansible $(TARGET) $(ANSIBLE_OPTS) -b -m shell -a "ls -lh $(BACKUP_DIR)/$(STACK)*"
 
-s3-test: ## Test the S3 connection (TARGET=host)
-	ansible $(TARGET) $(ANSIBLE_OPTS) -b -m shell -a "docker run --rm -v /root/.config/rclone:/config/rclone rclone/rclone:1.75.2 lsd s3backup: 2>&1"
+s3-test: ## Test the S3 connection by listing the backup bucket (TARGET=host)
+	ansible $(TARGET) $(ANSIBLE_OPTS) -b -m shell -a "docker run --rm -v /root/.config/rclone:/config/rclone rclone/rclone:1.75.2 lsf s3backup:quadraplex-backups/ --max-depth 2 2>&1"
+
+MAX_AGE ?=
+verify: ## Check the newest off-site backups: present, fresh, sensible size (TARGET=host [MAX_AGE=24])
+	ansible $(TARGET) $(ANSIBLE_OPTS) -b -m command -a "/usr/local/bin/quadraplex-backup verify $(MAX_AGE)"
+
+test-restore: ## Restore a sample from the newest off-site backup into a temp dir and compare checksums; never touches live data (TARGET=host [STACK=utility SERVICE=vaultwarden])
+	ansible $(TARGET) $(ANSIBLE_OPTS) -b -m command -a "/usr/local/bin/quadraplex-backup test-restore $(or $(STACK),utility) $(SERVICE)"
+
+backup-alert-test: ## Take the backup failure path on purpose: logs FAILED and sends the Gotify alert (TARGET=host)
+	ansible $(TARGET) $(ANSIBLE_OPTS) -b -m command -a "/usr/local/bin/quadraplex-backup alert-test"
 
