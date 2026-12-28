@@ -65,6 +65,7 @@
     { "matchDepNames": ["prometheus"], "overridePackageName": "prom/prometheus" },
     { "matchDepNames": ["promtail"], "overridePackageName": "grafana/promtail" },
     { "matchDepNames": ["qui"], "overridePackageName": "ghcr.io/autobrr/qui" },
+    { "matchDepNames": ["scrutiny"], "overridePackageName": "ghcr.io/analogj/scrutiny" },
     { "matchDepNames": ["seerr"], "overridePackageName": "ghcr.io/seerr-team/seerr" },
     { "matchDepNames": ["uptime_kuma"], "overridePackageName": "louislam/uptime-kuma" },
     {

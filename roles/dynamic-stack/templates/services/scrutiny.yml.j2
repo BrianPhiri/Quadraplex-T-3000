@@ -1,0 +1,33 @@
+# https://github.com/AnalogJ/scrutiny - disk SMART history and failure alerts (web UI, collector and
+# InfluxDB in one image). No login of its own, like Glance.
+scrutiny:
+  image: ghcr.io/analogj/scrutiny:{{ services.scrutiny.version }}
+  container_name: scrutiny
+  restart: unless-stopped
+  # SMART queries to SATA drives; NVMe drives would also need SYS_ADMIN and their /dev/nvmeN
+  cap_add:
+    - SYS_RAWIO
+  # Every fixed SATA drive present at deploy time: redeploy after adding or removing one
+  devices:
+{% for disk in ansible_devices | sort if disk.startswith('sd') and ansible_devices[disk].removable == '0' %}
+    - /dev/{{ disk }}
+{% endfor %}
+  environment:
+    - TZ={{ stack_config.timezone }}
+    - SCRUTINY_NOTIFY_URLS=${SCRUTINY_NOTIFY_URLS}
+    # The bundled InfluxDB uses default credentials: keep it off the shared network
+    - INFLUXD_HTTP_BIND_ADDRESS=127.0.0.1:8086
+  volumes:
+    - /run/udev:/run/udev:ro
+    - {{ stack_config.data_path }}/scrutiny/config:/opt/scrutiny/config
+    - {{ stack_config.data_path }}/scrutiny/influxdb:/opt/scrutiny/influxdb
+{% if services.scrutiny.traefik.enabled | default(false) %}
+  labels:
+    - traefik.enable=true
+    - traefik.http.routers.scrutiny.rule=Host(`{{ services.scrutiny.traefik.host }}.{{ services.scrutiny.traefik.domain }}`)
+    - traefik.http.routers.scrutiny.entrypoints=https
+    - traefik.http.routers.scrutiny.tls=true
+    - traefik.http.services.scrutiny.loadbalancer.server.port=8080
+{% endif %}
+  networks:
+    - traefik_net

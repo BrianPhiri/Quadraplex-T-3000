@@ -49,6 +49,7 @@ utility_stack:
     vaultwarden: "1.38.0"
     adguard_exporter: "v1.2.3"
     speedtest_tracker: "v1.16.1-ls190"
+    scrutiny: "v0.11.0-omnibus"
 
 
 # Service configuration
@@ -292,6 +293,18 @@ utility_services:
     traefik:
       enabled: true
       host: "speed"
+      domain: "{{ utility_stack.stack_domain }}"
+  scrutiny:
+    enabled: true
+    # Disk health (SMART) history, checked daily at midnight; failures go to Gotify.
+    version: "{{ utility_stack.versions.scrutiny | default('v0.11.0-omnibus') }}"
+    secrets:  # same Gotify app as the host scripts; priority set because 0 (the default) is silent
+      SCRUTINY_NOTIFY_URLS: "gotify://gotify/{{ vault_gotify_alerts_token }}?disabletls=yes&priority=8"
+    networks:
+      - traefik_net
+    traefik:
+      enabled: true
+      host: "disks"
       domain: "{{ utility_stack.stack_domain }}"
   vaultwarden:
     enabled: true
