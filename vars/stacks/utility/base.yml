@@ -40,9 +40,9 @@ utility_stack:
     syncthing: "v2.1.7-ls237"
     searxng: "2026.11.18-b867c56a5"
     kitchenowl: "v0.8.1"
-    gotify: "3.1.1"
+    gotify: "3.2.0"
     opengym: "1.4.5"
-    sparkyfitness: "v1.12.1"
+    sparkyfitness: "v1.14.1"
     sparkyfitness_db: "18.3-alpine"
     netmap: "v1.8.3"
     upsnap: "5.7.7"
@@ -272,7 +272,7 @@ utility_services:
       domain: "{{ utility_stack.stack_domain }}"
   sparkyfitness:
     enabled: true
-    version: "{{ utility_stack.versions.sparkyfitness | default('v1.12.1') }}"
+    version: "{{ utility_stack.versions.sparkyfitness | default('v1.14.1') }}"
     db_version: "{{ utility_stack.versions.sparkyfitness_db | default('18.3-alpine') }}"
     secrets:
       SPARKYFITNESS_DB_PASSWORD: "{{ vault_sparkyfitness_db_password }}"
