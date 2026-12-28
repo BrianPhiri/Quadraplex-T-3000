@@ -37,7 +37,7 @@
     },
     {
       "description": "linuxserver images: <app version>[ubuNNNN][_<libtorrent>]-ls<build>",
-      "matchDepNames": ["bazarr", "calibre", "freshrss", "heimdall", "jellyfin", "kavita", "pairdrop", "prowlarr", "qbittorrent", "radarr", "sonarr", "syncthing"],
+      "matchDepNames": ["jellyfin", "kavita", "prowlarr", "qbittorrent", "radarr", "sonarr", "syncthing"],
       "overridePackageName": "lscr.io/linuxserver/{{depName}}"
     },
     { "matchDepNames": ["mylar"], "overridePackageName": "lscr.io/linuxserver/mylar3" },
@@ -48,7 +48,6 @@
     { "matchDepNames": ["adguard_home"], "overridePackageName": "adguard/adguardhome" },
     { "matchDepNames": ["audiobookshelf"], "overridePackageName": "ghcr.io/advplyr/audiobookshelf" },
     { "matchDepNames": ["cadvisor"], "overridePackageName": "ghcr.io/google/cadvisor" },
-    { "matchDepNames": ["filebrowser"], "overridePackageName": "filebrowser/filebrowser" },
     { "matchDepNames": ["flaresolverr"], "overridePackageName": "flaresolverr/flaresolverr" },
     { "matchDepNames": ["glance"], "overridePackageName": "glanceapp/glance" },
     { "matchDepNames": ["gotify"], "overridePackageName": "gotify/server" },

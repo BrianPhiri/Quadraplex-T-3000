@@ -38,7 +38,6 @@ media_stack:
     prowlarr: "2.7.0.5723-ls168"
     qbittorrent: "5.3.0_v2.1.2-ls487"
     kavita: "v0.9.1.4-ls132"
-    filebrowser: "v2-s6"
     mylar: "v0.11.0-ls280"
     immich: "v2.7.5"
     audiobookshelf: "2.38.0"
@@ -49,17 +48,6 @@ media_stack:
 
 # Service configuration
 media_services:
-  filebrowser:
-    enabled: false
-    port: 89
-    browse_path: "{{ mount_path }}"
-    version: "{{ media_stack.versions.filebrowser | default('latest') }}"
-    networks:
-      - traefik_net
-    traefik:
-      enabled: false
-      host: "browse"
-      domain: "{{ domain }}"
   # Solves Cloudflare challenges for Prowlarr indexers (Prowlarr > Settings > Indexers > FlareSolverr proxy).
   # Internal only: Prowlarr reaches it at http://flaresolverr:8191 on traefik_net.
   flaresolverr:
@@ -120,38 +108,6 @@ media_services:
     traefik:
       enabled: true
       host: "watch"
-      domain: "{{ domain }}"
-  bazarr:
-    enabled: false
-    port: 6767
-    version: "{{ media_stack.versions.bazarr | default('latest') }}"
-    dnss:
-      - "{{ custom_dns | default('1.1.1.1') }}"
-    networks:
-      - traefik_net
-    traefik:
-      enabled: false
-      host: "bazarr"
-      domain: "{{ domain }}"
-  releasarr:
-    enabled: false
-    port: 1337
-    version: "{{ media_stack.versions.releasarr | default('latest') }}"
-    networks:
-      - traefik_net
-    traefik:
-      enabled: false
-      host: "releasarr"
-      domain: "{{ domain }}"
-  huntarr:
-    enabled: false
-    port: 9705
-    version: "{{ media_stack.versions.huntarr | default('latest') }}"
-    networks:
-      - traefik_net
-    traefik:
-      enabled: false
-      host: "huntarr"
       domain: "{{ domain }}"
   qbittorrent:
     enabled: true
@@ -255,29 +211,6 @@ media_services:
       enabled: false
       host: "photos"
       domain: "{{ domain }}"
-  freshrss:
-    enabled: false
-    port: 8089
-    version: "{{ media_stack.versions.freshrss | default('latest') }}"
-    dnss:
-      - "{{ custom_dns | default('1.1.1.1') }}"
-    networks:
-      - traefik_net
-    traefik:
-      enabled: false
-      host: "feed"
-      domain: "{{ domain }}"
-  calibre:
-    enabled: false
-    webserver_port: 8181
-    version: "{{ media_stack.versions.calibre | default('latest') }}"
-    # password: ""  # Optional: Set in vault.yml for GUI access
-    networks:
-      - traefik_net
-    traefik:
-      enabled: true
-      host: "calibre"
-      domain: "{{ domain }}"
   audiobookshelf:
     enabled: true
     version: "{{ media_stack.versions.audiobookshelf | default('latest') }}"
@@ -322,16 +255,6 @@ media_services:
         qbittorrent_label: books
       POSTPROCESS:
         audiobook_dest_folder: $Author/$Title
-  shelfmark:
-    enabled: false
-    version: "{{ media_stack.versions.shelfmark | default('latest') }}"
-    # calibre_url: "http://calibre:8181"  # Optional: Link to Calibre server
-    networks:
-      - traefik_net
-    traefik:
-      enabled: true
-      host: "shelfmark"
-      domain: "{{ domain }}"
   profilarr:
     enabled: true
     port: 6868

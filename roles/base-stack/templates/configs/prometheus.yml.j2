@@ -5,15 +5,6 @@ global:
     cluster: '{{ stack_name }}'
     environment: '{{ env | default("production") }}'
 
-# Alertmanager configuration
-{% if 'alertmanager' in services %}
-alerting:
-  alertmanagers:
-    - static_configs:
-        - targets:
-          - alertmanager:9093
-{% endif %}
-
 # Load rules once and periodically evaluate them
 rule_files:
   # - "alerts/*.yml"

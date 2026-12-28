@@ -29,7 +29,6 @@ utility_stack:
     grafana: "13.3.1"
     prometheus: "v3.16.0"
     uptime_kuma: "2.5.13"  # major upgrade from 1.23: see docs/UPTIME-KUMA-UPGRADE.md first
-    filebrowser: "v2-s6"
     glance: "v0.8.8"
     cadvisor: "v0.61.1"
     node_exporter: "v1.12.1"
@@ -95,19 +94,6 @@ utility_services:
     version: "{{ utility_stack.versions.promtail | default('3') }}"
     networks:
       - traefik_net
-  pairdrop:
-    enabled: false
-    version: "{{ utility_stack.versions.pairdrop | default('latest') }}"
-    ws_fallback: "false"
-    rate_limit: "false"
-    rtc_config: "false"
-    debug_mode: "false"
-    networks:
-      - traefik_net
-    traefik:
-      enabled: true
-      host: "share"
-      domain: "{{ utility_stack.stack_domain }}"
   gotify:
     enabled: true
     version: "{{ utility_stack.versions.gotify | default('latest') }}"
@@ -169,16 +155,6 @@ utility_services:
     # Deleted from Kuma on deploy (by name), for monitors of apps that are gone
     removed_monitors:
       - Portracker   # ports.media.*, portracker removed
-  filestash:
-    enabled: false
-    port: 8334
-    version: "{{ utility_stack.versions.filestash | default('latest') }}"
-    networks:
-      - traefik_net
-    traefik:
-      enabled: false
-      host: "filestash"
-      domain: "{{ utility_stack.stack_domain }}"
   glance:
     enabled: true
     port: 8082
@@ -214,18 +190,6 @@ utility_services:
     traefik:
       enabled: true
       host: "sync"
-      domain: "{{ utility_stack.stack_domain }}"
-  rsshub:
-    enabled: false
-    # No Redis sidecar - RSSHub falls back to an in-memory cache with no extra
-    # container/volume to manage, matching this stack's single-container services.
-    version: "{{ utility_stack.versions.rsshub | default('latest') }}"
-    cache_expire: 3600
-    networks:
-      - traefik_net
-    traefik:
-      enabled: true
-      host: "rss"
       domain: "{{ utility_stack.stack_domain }}"
   searxng:
     enabled: true

@@ -20,17 +20,9 @@ dns_stack:
 
   versions:
     adguard_home: "v0.107.80"
-    cadvisor: "v0.61.1"
-    node_exporter: "v1.12.1"
 
 # Service configuration
 dns_services:
-  cadvisor:
-    enabled: false
-    version: "{{ dns_stack.versions.cadvisor | default('latest') }}"
-  node_exporter:
-    enabled: false
-    version: "{{ dns_stack.versions.node_exporter | default('latest') }}"
   adguard_home:
     enabled: true
     http: 81
