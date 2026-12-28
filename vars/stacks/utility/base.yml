@@ -28,7 +28,7 @@ utility_stack:
   versions:
     grafana: "13.3.1"
     prometheus: "v3.16.0"
-    uptime_kuma: "1.23.17"
+    uptime_kuma: "2.5.13"  # major upgrade from 1.23: see docs/UPTIME-KUMA-UPGRADE.md first
     filebrowser: "v2-s6"
     glance: "v0.8.8"
     cadvisor: "v0.61.1"
@@ -134,7 +134,7 @@ utility_services:
       domain: "{{ domain }}"
   uptime_kuma:
     enabled: true
-    version: "{{ utility_stack.versions.uptime_kuma | default('1') }}"
+    version: "{{ utility_stack.versions.uptime_kuma | default('2') }}"
     dnss:
       - "{{ custom_dns | default('1.1.1.1') }}"
     networks:
