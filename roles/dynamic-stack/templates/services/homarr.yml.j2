@@ -1,0 +1,31 @@
+# https://homarr.dev - dashboard on trial next to Glance. Boards, apps and integrations are set up
+# in its UI and stored in /appdata (backed up with the stack). No Docker socket.
+{% set h = services.homarr %}
+homarr:
+  image: ghcr.io/homarr-labs/homarr:{{ h.version }}
+  container_name: homarr
+  restart: unless-stopped
+  environment:
+    - TZ={{ stack_config.timezone }}
+    - SECRET_ENCRYPTION_KEY=${HOMARR_SECRET_ENCRYPTION_KEY}
+  volumes:
+    - {{ stack_config.data_path }}/homarr:/appdata
+{% if h.traefik.enabled | default(false) %}
+  labels:
+    - traefik.enable=true
+    - traefik.http.routers.homarr.rule=Host(`{{ h.traefik.host }}.{{ h.traefik.domain }}`)
+    - traefik.http.routers.homarr.entrypoints=https
+    - traefik.http.routers.homarr.tls=true
+    - traefik.http.routers.homarr-http.rule=Host(`{{ h.traefik.host }}.{{ h.traefik.domain }}`)
+    - traefik.http.routers.homarr-http.entrypoints=http
+    - traefik.http.routers.homarr-http.middlewares=redirect-to-https
+    - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
+    - traefik.http.services.homarr.loadbalancer.server.port=7575
+    - traefik.http.services.homarr.loadbalancer.server.scheme=http
+{% endif %}
+{% if h.networks is defined %}
+  networks:
+{% for network in h.networks %}
+    - {{ network }}
+{% endfor %}
+{% endif %}

@@ -30,7 +30,7 @@ utility_stack:
     prometheus: "v3.16.0"
     uptime_kuma: "2.5.13"  # major upgrade from 1.23: see docs/UPTIME-KUMA-UPGRADE.md first
     glance: "v0.8.8"
-    homepage: "v2.11.0"
+    homarr: "v2.17.1"
     cadvisor: "v0.61.1"
     node_exporter: "v1.12.1"
     loki: "3.7.10"
@@ -159,10 +159,11 @@ utility_services:
       Speedtest: "https://speed.{{ domain }}"
       Karakeep: "https://keep.{{ domain }}/api/health"
       Grimmory: "https://library.{{ domain }}/api/v1/healthcheck"
-      Homepage: "https://dash.{{ domain }}/api/healthcheck"
+      Homarr: "https://dash.{{ domain }}/api/health/live"
     # Deleted from Kuma on deploy (by name), for monitors of apps that are gone
     removed_monitors:
       - Portracker   # ports.media.*, portracker removed
+      - Homepage     # dash.media.*, replaced by Homarr
   glance:
     enabled: true
     port: 8082
@@ -173,51 +174,13 @@ utility_services:
       enabled: true
       host: "view"
       domain: "{{ utility_stack.stack_domain }}"
-  # Trial next to Glance. The page is generated from every stack's vars (base-stack
-  # configs/homepage/); these only set grouping, display names and icons.
-  homepage:
+  # Trial next to Glance. Configured in its own UI (boards, apps, widgets live in /appdata);
+  # first visit creates the admin account. No Docker socket.
+  homarr:
     enabled: true
-    version: "{{ utility_stack.versions.homepage | default('v2.11.0') }}"
+    version: "{{ utility_stack.versions.homarr | default('v2.17.1') }}"
     secrets:
-      HOMEPAGE_VAR_SONARR_KEY: "{{ vault_sonarr_api_key }}"
-      HOMEPAGE_VAR_RADARR_KEY: "{{ vault_radarr_api_key }}"
-      HOMEPAGE_VAR_PROWLARR_KEY: "{{ vault_prowlarr_api_key }}"
-      HOMEPAGE_VAR_QBITTORRENT_PASSWORD: "{{ vault_qbittorrent_password }}"
-    groups:
-      Media: [seerr, jellyfin, sonarr, radarr, prowlarr, qbittorrent, qui, profilarr]
-      Books: [kavita, grimmory, audiobookshelf, lazylibrarian, mylar]
-      Monitoring: [grafana, uptime_kuma, scrutiny, gotify, speedtest_tracker]
-      Home & network: [homeassistant, netalertx, netmap, upsnap]
-      Everyday: [vaultwarden, syncthing, mealie, kitchenowl, karakeep, searxng, opengym, sparkyfitness, glance]
-    names:
-      qbittorrent: qBittorrent
-      homeassistant: Home Assistant
-      uptime_kuma: Uptime Kuma
-      speedtest_tracker: Speedtest Tracker
-      netalertx: NetAlertX
-      netmap: NetMap
-      upsnap: UpSnap
-      searxng: SearXNG
-      kitchenowl: KitchenOwl
-      opengym: OpenGym
-      sparkyfitness: SparkyFitness
-      lazylibrarian: LazyLibrarian
-      seerr: Seerr
-      qui: qui
-    icons:
-      seerr: jellyseerr.png
-      qui: qbittorrent.png
-      opengym: mdi-dumbbell
-      sparkyfitness: mdi-food-apple
-      grimmory: mdi-bookshelf
-    descriptions:
-      seerr: Request films and shows
-      qui: Second qBittorrent UI
-      profilarr: Quality profiles
-      grimmory: Book library (trial)
-      netmap: Network map
-      karakeep: Bookmarks / read later
-      glance: The other dashboard
+      HOMARR_SECRET_ENCRYPTION_KEY: "{{ vault_homarr_secret_encryption_key }}"
     networks:
       - traefik_net
     traefik:
