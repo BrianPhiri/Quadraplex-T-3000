@@ -131,7 +131,9 @@ docker compose up -d immich_server immich_machine_learning
 
 Immich recommends loading into a fresh, empty data folder rather than dropping the database. To do
 that, stop `immich_postgres` too, move `data/immich/postgres` aside (keep it until the restore
-works), start only `immich_postgres` so it creates an empty folder, then skip step 2. The DB user
+works), start only `immich_postgres` so it creates an empty folder, then skip step 2. On an empty
+folder the container creates the `immich` database itself, so step 3 also prints `database "immich"
+already exists`. That's harmless: the load carries on into that empty database. The DB user
 and database are both `immich` (`services.immich.db` in `vars/stacks/media/base.yml`). Upstream
 guide: <https://docs.immich.app/administration/backup-and-restore/>.
 
