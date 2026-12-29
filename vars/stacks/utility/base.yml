@@ -1,10 +1,10 @@
 ---
-utility_systems_stack_base_path: "/opt/utility-stack"
+utility_stack_base_path: "/opt/utility-stack"
 utility_stack:
   # Paths
-  base_path: "{{ utility_systems_stack_base_path }}"
-  config_path: "{{ utility_systems_stack_base_path }}/configs"
-  data_path: "{{ utility_systems_stack_base_path }}/data"
+  base_path: "{{ utility_stack_base_path }}"
+  config_path: "{{ utility_stack_base_path }}/configs"
+  data_path: "{{ utility_stack_base_path }}/data"
   media_path: "/mnt/utility"
 
   # User configuration - flexible fallback to ansible_user if user not specified

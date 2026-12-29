@@ -32,7 +32,7 @@ RED := \033[31m
 RESET := \033[0m
 
 # Proxy stack path
-PROXY_STACK_PATH := /opt/proxy-stack
+PROXY_STACK_PATH := /opt/proxy
 
 # Build ansible-playbook command
 # NOTE: namespaced as PROXY_* (rather than the generic ANSIBLE_CMD/EXTRA_VARS names
