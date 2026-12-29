@@ -12,6 +12,10 @@ grafana:
     - PUID={{ stack_config.user_id }}
     - PGID={{ stack_config.group_id }}
     - TZ={{ stack_config.timezone }}
+{% if 'homarr' in enabled_services | default([]) %}
+    # Panels embedded on the Homarr board (dash.); the CSP label below limits framing to it.
+    - GF_SECURITY_ALLOW_EMBEDDING=true
+{% endif %}
   volumes:
     - {{ stack_config.data_path }}/grafana/lib:/var/lib/grafana
     - {{ stack_config.data_path }}/grafana/plugins:/var/lib/grafana/plugins
@@ -26,6 +30,12 @@ grafana:
     - traefik.http.routers.grafana.rule=Host(`{{ services.grafana.traefik.host }}.{{ services.grafana.traefik.domain }}`)
     - traefik.http.routers.grafana.entrypoints=https
     - traefik.http.routers.grafana.tls=true
+{% if 'homarr' in enabled_services | default([]) %}
+    # Traefik's default-headers sends X-Frame-Options SAMEORIGIN everywhere; browsers let a CSP
+    # frame-ancestors override it, so only Grafana and only for Homarr's origin.
+    - traefik.http.routers.grafana.middlewares=grafana-embed
+    - "traefik.http.middlewares.grafana-embed.headers.contentSecurityPolicy=frame-ancestors 'self' https://{{ utility_services.homarr.traefik.host }}.{{ services.grafana.traefik.domain }}"
+{% endif %}
     - traefik.http.routers.grafana-http.rule=Host(`{{ services.grafana.traefik.host }}.{{ services.grafana.traefik.domain }}`)
     - traefik.http.routers.grafana-http.entrypoints=http
     - traefik.http.routers.grafana-http.middlewares=redirect-to-https
