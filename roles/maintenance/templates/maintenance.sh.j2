@@ -34,6 +34,51 @@ for d in $(lsblk -dn -o NAME,TYPE | awk '$2=="disk"{print $1}'); do
 done
 info "memory: $(free -h | awk '/Mem:/ {print $3" used of "$2}')"
 
+section "Hardware"
+HW=""  # one-line summary, also sent to Gotify
+for h in /sys/class/hwmon/hwmon*; do
+  [ "$(cat "$h/name")" = coretemp ] || continue
+  t=$(( $(cat "$h/temp1_input") / 1000 ))
+  [ "$t" -ge {{ maintenance_cpu_temp_warn }} ] && warn "CPU at ${t}C" || ok "CPU at ${t}C"
+  HW="CPU ${t}C"
+done
+n=$(cat /sys/devices/system/cpu/cpu*/thermal_throttle/*_throttle_count 2>/dev/null | awk '{s+=$1} END {print s+0}')
+[ "$n" -gt 0 ] && warn "CPU slowed down by heat $n times since boot" || ok "no CPU heat slowdowns since boot"
+# CPU package + RAM only (Intel RAPL), averaged over 10s; the whole server needs a metering plug.
+rapl() { for z in /sys/class/powercap/intel-rapl:*; do grep -qE '^(package|dram)' "$z/name" 2>/dev/null && cat "$z/energy_uj"; done | awk '{s+=$1} END {printf "%.0f", s}'; }
+a=$(rapl); sleep 10; b=$(rapl)
+if [ "$a" -gt 0 ] && [ "$b" -ge "$a" ]; then  # the counter wraps now and then: skip that reading
+  w=$(( (b - a) / 10000000 )); info "power: CPU + RAM ${w} W"; HW="$HW, ${w} W"
+fi
+for d in $(lsblk -dn -o NAME,TYPE | awk '$2=="disk"{print $1}'); do
+  attrs=$(smartctl -A /dev/$d)
+  t=$(awk '$2=="Temperature_Celsius" {print $10}' <<< "$attrs")
+  if [ -n "$t" ]; then
+    [ "$t" -ge {{ maintenance_disk_temp_warn }} ] && warn "disk $d at ${t}C" || ok "disk $d at ${t}C"
+    HW="$HW, $d ${t}C"
+  fi
+  life=$(awk '$2=="Wear_Leveling_Count" {print $4+0}' <<< "$attrs")
+  if [ -n "$life" ]; then
+    [ "$life" -le {{ maintenance_ssd_life_warn }} ] && warn "SSD $d has ${life}% life left" || ok "SSD $d has ${life}% life left"
+    HW="$HW ${life}% life"
+  fi
+  last=$(smartctl -l selftest /dev/$d | grep -m1 -E '^# *1 ' | sed -E 's/^# *1 +//; s/ {2,}/, /g')
+  case "$last" in
+    *failure*|*Fatal*) warn "disk $d self-test: $last" ;;
+    *"Completed without error"*) ok "disk $d self-test: $last" ;;
+    *) info "disk $d self-test: ${last:-never run}" ;;
+  esac
+  # Full-surface self-test on the first Sunday of the month (runs inside the drive, takes hours);
+  # its result shows up in the next report.
+  if [ "${1:-}" != "--no-cleanup" ] && [ "$(date +%-d)" -le 7 ]; then
+    smartctl -t long /dev/$d | grep -q successful && info "disk $d: monthly full self-test started" || info "disk $d: full self-test not started"
+  fi
+done
+nic=$(ip route show default | awk '{for (i=1; i<NF; i++) if ($i=="dev") {print $(i+1); exit}}')
+speed=$(cat "/sys/class/net/$nic/speed" 2>/dev/null || echo 0)
+[ "$speed" -lt {{ maintenance_link_warn_mbps }} ] && warn "network $nic at ${speed} Mb/s" || ok "network $nic at ${speed} Mb/s"
+HW="$HW, network ${speed} Mb/s"
+
 section "Containers"
 info "$(docker ps -q | wc -l) running"
 while read -r name state; do warn "container $name is $state"; done < <(docker ps -a --format '{% raw %}{{.Names}} {{.State}}{% endraw %}' | grep -v ' running$')
@@ -134,7 +179,7 @@ fi
 # Gotify alert (vars: gotify_alerts_*); a Gotify outage never fails the run.
 curl -sS -f -m 15 -o /dev/null {{ ('--resolve ' ~ gotify_alerts_resolve) if gotify_alerts_resolve | default('') else '' }} -H "X-Gotify-Key: {{ gotify_alerts_token }}" \
   --form-string "title=Homelab maintenance: $status" \
-  --form-string "message=$(printf '%s\n' "${WARNINGS[@]-all good}" | head -20)" \
+  --form-string "message=$(printf '%s\n' "${WARNINGS[@]-all good}" | head -20; echo; echo "$HW")" \
   --form-string "priority=$prio" "{{ gotify_alerts_url }}/message" || echo "  gotify notification failed"
 {% endif %}
 echo "  report: $REPORT"

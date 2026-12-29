@@ -9,6 +9,10 @@ maintenance_scan_dirs: [/mnt/media/downloads, /mnt/media/movies, /mnt/media/tv, 
 maintenance_risky_extensions: [exe, scr, bat, cmd, com, msi, lnk, vbs, js, jar, ps1, dll, apk, hta, sh]
 
 maintenance_disk_warn_pct: 85
+maintenance_cpu_temp_warn: 85    # C
+maintenance_disk_temp_warn: 50   # C
+maintenance_ssd_life_warn: 20    # % left
+maintenance_link_warn_mbps: 100  # raise to 1000 once the router/switch port is gigabit
 maintenance_failed_ssh_warn: 10
 maintenance_journal_max: 500M
 # Logins from anywhere else are flagged (LAN and NetBird ranges).

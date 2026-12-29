@@ -5,8 +5,14 @@ node_exporter:
     - PUID={{ stack_config.user_id }}
     - PGID={{ stack_config.group_id }}
     - TZ={{ stack_config.timezone }}
+  # Root without capabilities: only root can read the CPU/RAM energy counters. Docker hides them in the
+  # container's own /sys, hence the host's (read-only) one.
+  user: root
+  cap_drop:
+    - ALL
   command:
     - "--path.rootfs=/host"
+    - "--path.sysfs=/host/sys"
   pid: host
   restart: unless-stopped
   volumes:
