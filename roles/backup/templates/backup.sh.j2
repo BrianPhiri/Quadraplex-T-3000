@@ -1,11 +1,13 @@
 #!/bin/bash
 # {{ ansible_managed }}
 # Usage: quadraplex-backup [daily|s3|verify|test-restore|alert-test]
-#   daily        - per-stack tarball of configs + data (SQLite copied safely via .backup,
-#                  Postgres via pg_dumpall), then local retention, then copy to S3 if enabled.
+#   daily        - Postgres (pg_dumpall) and MariaDB (mariadb-dump) dumps, then a per-stack
+#                  tarball of configs + data (SQLite copied safely via .backup; the raw data
+#                  folder of each Postgres dumped OK this run is left out), then local
+#                  retention, then copy to S3 if enabled.
 #   s3           - only copy {{ backup_base_dir }} to S3.
 #   verify [max_age_hours]
-#                - check the newest off-site archive of every stack (and running Postgres):
+#                - check the newest off-site archive of every stack (and running Postgres/MariaDB):
 #                  it exists, is younger than max_age_hours ({{ backup_verify_max_age_hours }}),
 #                  and has a sensible size. Read-only.
 #   test-restore [stack] [service]
@@ -15,7 +17,8 @@
 #                  dir is deleted afterwards.
 #   alert-test   - take the normal failure path (log FAILED, Gotify alert, exit 1)
 #                  without doing anything else, to prove alerts arrive.
-# Restore a stack: stop it, then `tar -xzf <stack>_<ts>.tar.gz -C /opt/<stack dir>`.
+# Restore a stack: stop it, then `tar -xzf <stack>_<ts>.tar.gz -C /opt/<stack dir>`; load a
+# Postgres from postgres/<container>_<ts>.sql.gz (see docs/BACKUP.md).
 set -uo pipefail
 
 BASE="{{ backup_base_dir }}"
@@ -24,6 +27,7 @@ MODE="${1:-daily}"
 FAILED=()
 NOTIFIED=
 CLEANUP_DIR=
+PG_DUMPED_DIRS=()  # host data folders of the Postgres containers dumped OK this run
 REMOTE="{{ backup_s3_remote_name }}:{{ backup_s3_bucket }}/{{ backup_s3_path_prefix }}/"
 RCLONE="{{ backup_rclone_bin }}"
 
@@ -61,13 +65,29 @@ backup_stack() {
   local stage="$BASE/.staging/$name" out="$BASE/$name/${name}_${TS}.tar.gz"
   rm -rf "$stage"; mkdir -p "$stage" "$BASE/$name"
 
+  # Raw Postgres files copied while the DB runs are not a usable backup (and change under
+  # rsync); the pg_dumpall dump covers them. Only folders whose dump worked this run.
+  local pg pg_excludes=()
+  for pg in "${PG_DUMPED_DIRS[@]}"; do
+    case "$pg" in "$dir"/*) pg_excludes+=("--exclude=/${pg#"$dir"/}/"); log "skip $name: ${pg#"$dir"/} (Postgres data, dumped to postgres/)" ;; esac
+  done
+
   # Everything except live SQLite files and regenerable caches/logs/metrics.
+  local rc=0
   rsync -a --no-specials --no-devices \
 {% for e in backup_excludes %}
     --exclude='{{ e }}' \
 {% endfor %}
     --exclude='*.db' --exclude='*.db-wal' --exclude='*.db-shm' --exclude='*.sqlite*' \
-    "$dir/" "$stage/" || { FAILED+=("$name rsync"); return; }
+    "${pg_excludes[@]}" \
+    "$dir/" "$stage/" || rc=$?
+  case "$rc" in
+    0) ;;
+    # 24 = files vanished between rsync's listing and its copy (an app deleted a temp file):
+    # normal on a live system, and everything still present was copied, so keep the archive.
+    24) log "WARN $name: some files vanished during the copy (rsync code 24); archive kept" ;;
+    *) FAILED+=("$name rsync (exit $rc)"); rm -rf "$stage"; return ;;
+  esac
 
   # Consistent copies of every SQLite DB (safe while the app is running). Files sqlite3
   # can't open (BoltDB *.db, custom tokenizers) are copied as-is instead.
@@ -94,8 +114,9 @@ backup_stack() {
 backup_postgres() {
   # Any running Postgres or MariaDB container, whatever stack it belongs to. MariaDB dumps go in
   # the same postgres/ dir so verify and retention treat them alike.
-  docker ps --format '{% raw %}{{.Names}} {{.Image}}{% endraw %}' | awk '$2 ~ /postgres|mariadb/ {print $1}' | while read -r c; do
-    local user out="$BASE/postgres/${c}_${TS}.sql.gz" dump
+  local c user out src dump pg_failed=()
+  while read -r c; do
+    out="$BASE/postgres/${c}_${TS}.sql.gz"
     mkdir -p "$BASE/postgres"
     if docker exec "$c" printenv MARIADB_ROOT_PASSWORD >/dev/null 2>&1; then
       dump=(sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump -uroot --all-databases --single-transaction')
@@ -103,11 +124,18 @@ backup_postgres() {
       user=$(docker exec "$c" printenv POSTGRES_USER 2>/dev/null || echo postgres)
       dump=(pg_dumpall -U "$user")
     fi
-    docker exec "$c" "${dump[@]}" | gzip > "$out" && [ -s "$out" ] \
-      && log "ok postgres $c $(du -h "$out" | cut -f1)" \
-      || { log "WARN postgres dump failed: $c"; echo "$c" >> "$BASE/.pg_failed"; }
-  done
-  [ -f "$BASE/.pg_failed" ] && { FAILED+=("postgres: $(tr '\n' ' ' < "$BASE/.pg_failed")"); rm -f "$BASE/.pg_failed"; }
+    if docker exec "$c" "${dump[@]}" | gzip > "$out" && [ -s "$out" ]; then
+      log "ok postgres $c $(du -h "$out" | cut -f1)"
+      # Its Postgres data folder on the host (PGDATA mount; postgres 18+ images mount the
+      # parent). MariaDB containers match neither path, so their data folder stays in.
+      while IFS= read -r src; do
+        [ -n "$src" ] && PG_DUMPED_DIRS+=("${src%/}")
+      done < <(docker inspect -f '{% raw %}{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data" "/var/lib/postgresql"}}{{println .Source}}{{end}}{{end}}{% endraw %}' "$c")
+    else
+      log "WARN postgres dump failed: $c"; pg_failed+=("$c")
+    fi
+  done < <(docker ps --format '{% raw %}{{.Names}} {{.Image}}{% endraw %}' | awk '$2 ~ /postgres|mariadb/ {print $1}')
+  [ -z "${pg_failed[*]-}" ] || FAILED+=("postgres: ${pg_failed[*]}")
 }
 
 sync_s3() {
@@ -260,10 +288,11 @@ test_restore() {
 
 case "$MODE" in
   daily)
+    # Database dumps first: a stack archive leaves out only the Postgres data folders dumped OK here.
+    backup_postgres
 {% for s in backup_stacks %}
     backup_stack {{ s.name }} {{ s.path }}
 {% endfor %}
-    backup_postgres
     find "$BASE" -mindepth 2 -type f -mtime +{{ backup_retention_local }} -not -path '*/.staging/*' -delete
     sync_s3
     ;;
