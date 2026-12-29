@@ -39,7 +39,7 @@ media_stack:
     qbittorrent: "5.3.0_v2.1.2-ls487"
     kavita: "v0.9.1.4-ls132"
     mylar: "v0.11.0-ls280"
-    immich: "v2.7.5"
+    immich: "v4.0.1"
     audiobookshelf: "2.38.0"
     lazylibrarian: "806f0479-ls401"
     profilarr: "2.3.1"
@@ -197,22 +197,19 @@ media_services:
         enable_ddl: "True"
         enable_getcomics: "True"
         ddl_location: /downloads/mylar-ddl
+  # Photos (immich.). Phones back up with the Immich app; share links with uploads on are how
+  # people send trip/event photos at full quality. Not public yet: the share-link proxy comes later.
   immich:
-    enabled: false
-    port: 2283
+    enabled: true
     version: "{{ media_stack.versions.immich | default('latest') }}"
+    machine_learning: true  # faces and smart search; false drops the ~1-2 GB ML container
     db:
       name: "immich"
-      user: "benjamin"
+      user: "immich"
     secrets:  # -> stack .env (0600), referenced as ${NAME} in the compose file
       IMMICH_DB_PASSWORD: "{{ vault_immich_db_password | mandatory('vault_immich_db_password must be set in vault.yml before enabling immich') }}"
-    dnss:
-      - "{{ custom_dns | default('1.1.1.1') }}"
-    networks:
-      - traefik_net
     traefik:
-      enabled: false
-      host: "photos"
+      host: "immich"
       domain: "{{ domain }}"
   audiobookshelf:
     enabled: true

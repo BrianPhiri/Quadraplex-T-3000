@@ -63,3 +63,4 @@ backup_excludes:
   - backups
   - Sentry
   - Definitions
+  - model-cache   # Immich ML models, re-downloaded

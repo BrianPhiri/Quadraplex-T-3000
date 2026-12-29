@@ -16,6 +16,11 @@ entryPoints:
           scheme: https
   https:
     address: ":443"
+    # Traefik's 60s default cuts off long uploads (Immich phone videos); Immich's docs ask for 600s.
+    transport:
+      respondingTimeouts:
+        readTimeout: 600s
+        idleTimeout: 600s
     # Security headers on every https router (defined in config.yml).
     http:
       middlewares:
