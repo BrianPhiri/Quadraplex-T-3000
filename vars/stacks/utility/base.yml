@@ -46,7 +46,6 @@ utility_stack:
     searxng: "2026.11.18-b867c56a5"
     kitchenowl: "v0.8.1"
     gotify: "3.2.0"
-    opengym: "1.4.5"
     sparkyfitness: "v1.14.1"
     sparkyfitness_db: "18.3-alpine"
     netmap: "v1.8.3"
@@ -152,7 +151,6 @@ utility_services:
       Mealie: "https://mealie.{{ domain }}/api/app/about"
       UpSnap: "https://wake.{{ domain }}/api/health"
       HomeAssistant: "https://home.{{ domain }}/manifest.json"
-      OpenGym: "https://gym.{{ domain }}/api/health"
       SparkyFitness: "https://fitness.{{ domain }}/api/health"
       NetMap: "https://netmap.{{ domain }}/api/health"
       NetAlertX: "https://devices.{{ domain }}"
@@ -166,6 +164,7 @@ utility_services:
     removed_monitors:
       - Portracker   # ports.media.*, portracker removed
       - Homepage     # dash.media.*, replaced by Homarr
+      - OpenGym      # gym.media.*, replaced by SparkyFitness
   # The dashboard (dash.). Configured in its own UI (boards, apps, widgets live in /appdata);
   # rebuild scripts are in the notes vault (Home Lab/Homarr board). No Docker socket.
   homarr:
@@ -236,17 +235,6 @@ utility_services:
     traefik:
       enabled: true
       host: "kitchenowl"
-      domain: "{{ utility_stack.stack_domain }}"
-  opengym:
-    enabled: true
-    # Password sign-in on so accounts/tokens can be scripted; webhooks may target LAN receivers.
-    version: "{{ utility_stack.versions.opengym | default('1.4.5') }}"
-    invite_only: "1"
-    networks:
-      - traefik_net
-    traefik:
-      enabled: true
-      host: "gym"
       domain: "{{ utility_stack.stack_domain }}"
   sparkyfitness:
     enabled: true
