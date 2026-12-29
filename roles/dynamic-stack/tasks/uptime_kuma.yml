@@ -42,7 +42,7 @@
       changed_when: false
 
     - name: Uptime Kuma - apply repo monitors (stopped while editing)
-      when: kuma_delete or kuma_wrong
+      when: kuma_delete | length > 0 or kuma_wrong | length > 0
       vars:
         kuma_all: "{{ kuma_current.stdout | default('[]', true) | from_json }}"
         kuma_rows: "{{ kuma_all | selectattr('name', 'in', monitors) | list }}"
