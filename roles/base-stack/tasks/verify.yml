@@ -1,36 +1,37 @@
 ---
-- name: Wait for services to be ready
-  wait_for:
-    port: "{{ services[item].port }}"
-    host: "127.0.0.1"
-    delay: 5
-    timeout: 300
-    msg: "{{ item }} service did not start within 5 minutes"
-  loop: "{{ stack_services }}"
-  when:
-    - services[item].enabled | default(true)
-    - services[item].port is defined
-
-- name: Check Docker container status
+# Every service in the stack's compose file must have a container that is running, and healthy
+# if it defines a health check. Asks compose rather than `docker inspect <name>`, because
+# container names don't always match service names and some services run several containers.
+# Retries for up to 5 minutes (health checks take time), then fails the deploy and lists the
+# containers that aren't up. Services listed in <stack>.health_check_running_only only have to
+# be running (e.g. Uptime Kuma while it migrates). Same task in roles/traefik/tasks/verify.yml.
+- name: Wait until every container in the stack is running and healthy
   ansible.builtin.shell:
-    cmd: docker inspect {{ item }} --format='{% raw %}{{.State.Status}}{% endraw %}'
-  register: container_status
-  loop: "{{ stack_services }}"
-  when: services[item].enabled | default(true)
+    executable: /bin/bash
+    chdir: "{{ stack_config.base_path }}"
+    cmd: |
+      set -o pipefail
+      expected=$(docker compose config --services) || exit 2
+      ps=$(docker compose ps --all --format '{% raw %}{{.Service}}|{{.State}}|{{.Health}}{% endraw %}') || exit 2
+      running_only=" {{ stack_config.health_check_running_only | default([]) | join(' ') }} "
+      bad=0
+      for s in $expected; do
+        lines=$(awk -F'|' -v s="$s" '$1 == s' <<< "$ps")
+        if [ -z "$lines" ]; then echo "$s: no container"; bad=1; continue; fi
+        while IFS='|' read -r _ state health; do
+          if [ "$state" = running ] && [ -n "$health" ] && [ "$health" != healthy ] && [[ $running_only == *" $s "* ]]; then
+            echo "$s: running ($health), only has to be running"
+          elif [ "$state" != running ] || { [ -n "$health" ] && [ "$health" != healthy ]; }; then
+            echo "$s: $state${health:+ ($health)}"; bad=1
+          fi
+        done <<< "$lines"
+      done
+      exit $bad
+  register: stack_containers
+  until: stack_containers.rc == 0
+  retries: 30
+  delay: 10
   changed_when: false
-  failed_when: false
-
-- name: Verify containers are running
-  assert:
-    that:
-      - item.rc == 0
-      - item.stdout == "running"
-    fail_msg: "Container {{ item.item }} is not running properly (status: {{ item.stdout | default('not found') }})"
-    success_msg: "Container {{ item.item }} is running"
-  loop: "{{ container_status.results }}"
-  when:
-    - item.item is defined
-    - services[item.item].enabled | default(false)
 
 - name: Verify data directory permissions
   stat:
