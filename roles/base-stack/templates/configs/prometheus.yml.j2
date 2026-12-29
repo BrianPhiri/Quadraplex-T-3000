@@ -1,4 +1,4 @@
-{# cAdvisor series nothing in Grafana or the alerts uses; dropped at scrape (also for hive's cAdvisor). #}
+{# cAdvisor series nothing in Grafana or the alerts uses; dropped at scrape. #}
 {% set cadvisor_drop %}
     metric_relabel_configs:
       - source_labels: [__name__]
@@ -42,25 +42,8 @@ scrape_configs:
 {% endif %}
 
 {% if vault_hive_metrics_password is defined %}
-  # MyHive, the online server: over NetBird (extra_hosts on the prometheus service), behind Caddy's basic auth
-  - job_name: 'hive-node'
-    scheme: https
-    basic_auth: { username: prometheus, password: '{{ vault_hive_metrics_password }}' }
-    static_configs:
-      - targets: ['node.hive.brianphiri.digital']
-        labels:
-          instance: 'hive'
-
-  - job_name: 'hive-cadvisor'
-{{ cadvisor_drop }}    scheme: https
-    basic_auth: { username: prometheus, password: '{{ vault_hive_metrics_password }}' }
-    static_configs:
-      - targets: ['cadvisor.hive.brianphiri.digital']
-        labels:
-          instance: 'hive'
-
-  # ZedCloud's stage A server (BrianPhiri/ZedCloud ansible/): node_exporter on its NetBird IP only, same
-  # prometheus user and password as hive. Plain HTTP inside NetBird's WireGuard tunnel.
+  # ZedCloud's stage A server (BrianPhiri/ZedCloud ansible/): node_exporter on its NetBird IP only, basic-auth
+  # prometheus user (password var keeps its old hive name). Plain HTTP inside NetBird's WireGuard tunnel.
   - job_name: 'zedcloud-node'
     basic_auth: { username: prometheus, password: '{{ vault_hive_metrics_password }}' }
     static_configs:
