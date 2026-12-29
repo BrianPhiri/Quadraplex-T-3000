@@ -37,17 +37,7 @@
     msg: "{{ compose_result.stderr_lines | default([]) }}"
   when: compose_result.changed
 
-- name: Ensure all enabled services are running
-  ansible.builtin.shell:
-    cmd: docker inspect {{ item }} --format='{% raw %}{{.State.Status}}{% endraw %}'
-  register: container_info
-  loop: "{{ stack_services }}"
-  when: services[item].enabled | default(false)
-  changed_when: false
-  failed_when:
-    - container_info.rc == 0
-    - container_info.stdout != "running"
-
+# Running/healthy containers are checked in verify.yml.
 - name: Create systemd service for stack
   template:
     src: "{{ stack_systemd_template | default(role_path + '/templates/systemd/stack.service.j2') }}"

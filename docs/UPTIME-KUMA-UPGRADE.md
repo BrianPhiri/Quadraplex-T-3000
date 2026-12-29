@@ -28,6 +28,7 @@ Take a fresh backup before you start (see [BACKUP.md](BACKUP.md)).
    `sudo sqlite3 -readonly /opt/utility-stack/data/uptime_kuma.pre-2x/kuma.db "PRAGMA integrity_check; select count(*) from monitor;"`. You should see `ok` and your monitor count.
    `sudo du -sh /opt/utility-stack/data/uptime_kuma /opt/utility-stack/data/uptime_kuma.pre-2x`. The two sizes should be about the same.
 6. **Deploy**: `make deploy STACK=utility ENV=production TARGET=<host>`. Compose pulls 2.5.13 and starts Kuma, which begins the migration. Only Kuma's container is recreated. The PR's guard makes the monitor-sync step skip itself.
+   The deploy's container health check only needs Kuma to be *running* here, not healthy (`health_check_running_only` in `vars/stacks/utility/base.yml`), so a long migration doesn't fail the deploy; it prints a line like `uptime_kuma: running (starting), only has to be running` instead. If Kuma exits or keeps restarting, the deploy still fails: go to section 5.
 7. **Watch the migration, and don't touch anything until it finishes.** Don't redeploy, don't reboot and don't run `make restart`.
    `sudo docker logs -f uptime_kuma` (or `make logs STACK=utility SERVICE=uptime_kuma TAIL=30 TARGET=<host>` repeatedly), or open the Kuma URL in a browser to see the progress page.
    Expected log lines, in order: `kuma.db is found, generate db-config.json` → `Database Type: sqlite` → `Migrating Aggregate Table` → many `[DON'T STOP] Migrating monitor … NN%` → `Clearing non-important heartbeats` → `Aggregate Table Migration Completed` → `Listening on 3001`.
