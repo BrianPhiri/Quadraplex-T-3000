@@ -92,12 +92,18 @@ backup_stack() {
 }
 
 backup_postgres() {
-  # Any running Postgres container, whatever stack it belongs to.
-  docker ps --format '{% raw %}{{.Names}} {{.Image}}{% endraw %}' | awk '$2 ~ /postgres/ {print $1}' | while read -r c; do
-    local user out="$BASE/postgres/${c}_${TS}.sql.gz"
-    user=$(docker exec "$c" printenv POSTGRES_USER 2>/dev/null || echo postgres)
+  # Any running Postgres or MariaDB container, whatever stack it belongs to. MariaDB dumps go in
+  # the same postgres/ dir so verify and retention treat them alike.
+  docker ps --format '{% raw %}{{.Names}} {{.Image}}{% endraw %}' | awk '$2 ~ /postgres|mariadb/ {print $1}' | while read -r c; do
+    local user out="$BASE/postgres/${c}_${TS}.sql.gz" dump
     mkdir -p "$BASE/postgres"
-    docker exec "$c" pg_dumpall -U "$user" | gzip > "$out" && [ -s "$out" ] \
+    if docker exec "$c" printenv MARIADB_ROOT_PASSWORD >/dev/null 2>&1; then
+      dump=(sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump -uroot --all-databases --single-transaction')
+    else
+      user=$(docker exec "$c" printenv POSTGRES_USER 2>/dev/null || echo postgres)
+      dump=(pg_dumpall -U "$user")
+    fi
+    docker exec "$c" "${dump[@]}" | gzip > "$out" && [ -s "$out" ] \
       && log "ok postgres $c $(du -h "$out" | cut -f1)" \
       || { log "WARN postgres dump failed: $c"; echo "$c" >> "$BASE/.pg_failed"; }
   done
@@ -173,11 +179,11 @@ verify() {
 {% for s in backup_stacks %}
   [ -d "{{ s.path }}" ] && [ -n "${LISTINGS[{{ s.name }}]+set}" ] && verify_one {{ s.name }} {{ s.name }} "$max_age_h"
 {% endfor %}
-  # Every Postgres container running now should have a fresh dump off-site.
+  # Every Postgres/MariaDB container running now should have a fresh dump off-site.
   while read -r c; do
     if [ -n "${LISTINGS[postgres]+set}" ]; then verify_one postgres "$c" "$max_age_h"
     else log "FAIL postgres/$c: no dumps off-site"; VERIFY_FAILS+=("postgres/$c missing"); fi
-  done < <(docker ps --format '{% raw %}{{.Names}} {{.Image}}{% endraw %}' | awk '$2 ~ /postgres/ {print $1}')
+  done < <(docker ps --format '{% raw %}{{.Names}} {{.Image}}{% endraw %}' | awk '$2 ~ /postgres|mariadb/ {print $1}')
 
   if [ -n "${VERIFY_FAILS[*]-}" ]; then
     log "VERIFY FAILED: ${VERIFY_FAILS[*]}"; return 1

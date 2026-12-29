@@ -44,6 +44,8 @@ utility_stack:
     sparkyfitness: "v1.14.1"
     sparkyfitness_db: "18.3-alpine"
     netmap: "v1.8.3"
+    karakeep: "0.36.0"
+    karakeep_meilisearch: "v1.55.0"  # Karakeep's tested pin; Renovate leaves it alone
     upsnap: "5.7.7"
     netalertx: "26.12.0"
     vaultwarden: "1.38.0"
@@ -154,6 +156,8 @@ utility_services:
       NetAlertX: "https://devices.{{ domain }}"
       Vaultwarden: "https://vault.{{ domain }}/alive"
       Speedtest: "https://speed.{{ domain }}"
+      Karakeep: "https://keep.{{ domain }}/api/health"
+      Grimmory: "https://library.{{ domain }}/api/v1/healthcheck"
     # Deleted from Kuma on deploy (by name), for monitors of apps that are gone
     removed_monitors:
       - Portracker   # ports.media.*, portracker removed
@@ -252,6 +256,21 @@ utility_services:
     traefik:
       enabled: true
       host: "fitness"
+      domain: "{{ utility_stack.stack_domain }}"
+  karakeep:
+    enabled: true
+    version: "{{ utility_stack.versions.karakeep | default('0.36.0') }}"
+    meilisearch_version: "{{ utility_stack.versions.karakeep_meilisearch | default('v1.55.0') }}"
+    # Leave false until your account exists, then set "true" and deploy.
+    disable_signups: "false"
+    secrets:
+      KARAKEEP_NEXTAUTH_SECRET: "{{ vault_karakeep_nextauth_secret }}"
+      KARAKEEP_MEILI_MASTER_KEY: "{{ vault_karakeep_meili_master_key }}"
+    networks:
+      - traefik_net
+    traefik:
+      enabled: true
+      host: "keep"
       domain: "{{ utility_stack.stack_domain }}"
   netmap:
     enabled: true

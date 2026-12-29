@@ -56,6 +56,14 @@
     { "matchDepNames": ["homeassistant"], "overridePackageName": "homeassistant/home-assistant" },
     { "matchDepNames": ["immich"], "overridePackageName": "ghcr.io/immich-app/immich-server" },
     { "matchDepNames": ["kitchenowl"], "overridePackageName": "tombursch/kitchenowl" },
+    { "matchDepNames": ["karakeep"], "overridePackageName": "ghcr.io/karakeep-app/karakeep" },
+    { "matchDepNames": ["grimmory"], "overridePackageName": "grimmory/grimmory" },
+    { "matchDepNames": ["grimmory_db"], "overridePackageName": "mariadb", "allowedVersions": "<11.9" },
+    {
+      "description": "Meilisearch follows Karakeep's own pin (index format changes between versions)",
+      "matchDepNames": ["karakeep_meilisearch"],
+      "enabled": false
+    },
     { "matchDepNames": ["loki"], "overridePackageName": "grafana/loki" },
     { "matchDepNames": ["upsnap"], "overridePackageName": "ghcr.io/seriousm4x/upsnap" },
     { "matchDepNames": ["mealie"], "overridePackageName": "ghcr.io/mealie-recipes/mealie" },

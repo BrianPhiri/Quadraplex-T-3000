@@ -1,0 +1,77 @@
+# https://github.com/karakeep-app/karakeep/blob/main/docker/docker-compose.yml
+# Bookmarks / read-later. chrome takes page snapshots, meilisearch is the search index.
+# No AI provider set: tagging is manual. The first account created becomes admin.
+{% set k = services.karakeep %}
+karakeep:
+  image: ghcr.io/karakeep-app/karakeep:{{ k.version }}
+  container_name: karakeep
+  restart: unless-stopped
+  depends_on:
+    - karakeep-meilisearch
+    - karakeep-chrome
+  environment:
+    - DATA_DIR=/data
+    - MEILI_ADDR=http://karakeep-meilisearch:7700
+    - MEILI_MASTER_KEY=${KARAKEEP_MEILI_MASTER_KEY}
+    - BROWSER_WEB_URL=http://karakeep-chrome:9222
+    - NEXTAUTH_URL=https://{{ k.traefik.host }}.{{ k.traefik.domain }}
+    - NEXTAUTH_SECRET=${KARAKEEP_NEXTAUTH_SECRET}
+    - DISABLE_SIGNUPS={{ k.disable_signups }}
+    - TZ={{ stack_config.timezone }}
+  volumes:
+    - {{ stack_config.data_path }}/karakeep/data:/data
+{% if k.traefik.enabled | default(false) %}
+  labels:
+    - traefik.enable=true
+    - traefik.http.routers.karakeep.rule=Host(`{{ k.traefik.host }}.{{ k.traefik.domain }}`)
+    - traefik.http.routers.karakeep.entrypoints=https
+    - traefik.http.routers.karakeep.tls=true
+    - traefik.http.routers.karakeep-http.rule=Host(`{{ k.traefik.host }}.{{ k.traefik.domain }}`)
+    - traefik.http.routers.karakeep-http.entrypoints=http
+    - traefik.http.routers.karakeep-http.middlewares=redirect-to-https
+    - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
+    - traefik.http.services.karakeep.loadbalancer.server.port=3000
+    - traefik.http.services.karakeep.loadbalancer.server.scheme=http
+{% endif %}
+{% if k.networks is defined %}
+  networks:
+{% for network in k.networks %}
+    - {{ network }}
+{% endfor %}
+{% endif %}
+
+karakeep-chrome:
+  # ponytail: upstream only publishes the floating "release" tag for this image; pin by digest if it ever breaks.
+  image: ghcr.io/karakeep-app/karakeep-chrome:release
+  container_name: karakeep-chrome
+  restart: unless-stopped
+  init: true
+  mem_limit: 1g
+  command:
+    - --disable-gpu
+    - --disable-dev-shm-usage
+    - --hide-scrollbars
+    - --disable-blink-features=AutomationControlled
+    - --window-size=1440,900
+{% if k.networks is defined %}
+  networks:
+{% for network in k.networks %}
+    - {{ network }}
+{% endfor %}
+{% endif %}
+
+karakeep-meilisearch:
+  image: docker.io/getmeili/meilisearch:{{ k.meilisearch_version }}
+  container_name: karakeep-meilisearch
+  restart: unless-stopped
+  environment:
+    - MEILI_NO_ANALYTICS=true
+    - MEILI_MASTER_KEY=${KARAKEEP_MEILI_MASTER_KEY}
+  volumes:
+    - {{ stack_config.data_path }}/karakeep/meilisearch:/meili_data
+{% if k.networks is defined %}
+  networks:
+{% for network in k.networks %}
+    - {{ network }}
+{% endfor %}
+{% endif %}
