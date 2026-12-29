@@ -261,8 +261,8 @@ utility_services:
     enabled: true
     version: "{{ utility_stack.versions.karakeep | default('0.36.0') }}"
     meilisearch_version: "{{ utility_stack.versions.karakeep_meilisearch | default('v1.55.0') }}"
-    # Leave false until your account exists, then set "true" and deploy.
-    disable_signups: "false"
+    # Account created 2026-12-29; set "false" temporarily to add another user.
+    disable_signups: "true"
     secrets:
       KARAKEEP_NEXTAUTH_SECRET: "{{ vault_karakeep_nextauth_secret }}"
       KARAKEEP_MEILI_MASTER_KEY: "{{ vault_karakeep_meili_master_key }}"
