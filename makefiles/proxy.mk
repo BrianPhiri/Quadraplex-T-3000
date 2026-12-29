@@ -139,8 +139,8 @@ proxy-update: proxy-pull deploy-proxy ## Pull images and redeploy proxy (TARGET=
 proxy-config: ## Show proxy configuration files
 	@echo "$(GREEN)Proxy Configuration Files:$(RESET)"
 	@echo ""
-	@echo "$(BLUE)Base config:$(RESET) $(VARS_DIR)/proxy.yml"
-	@[ -f "$(VARS_DIR)/proxy.yml" ] && cat $(VARS_DIR)/proxy.yml || echo "  File not found"
+	@echo "$(BLUE)Base config:$(RESET) $(VARS_DIR)/proxy/base.yml"
+	@[ -f "$(VARS_DIR)/proxy/base.yml" ] && cat $(VARS_DIR)/proxy/base.yml || echo "  File not found"
 	@echo ""
 	@echo "$(BLUE)Environment config:$(RESET) $(VARS_DIR)/environments/$(ENV).yml"
 	@[ -f "$(VARS_DIR)/environments/$(ENV).yml" ] && cat $(VARS_DIR)/environments/$(ENV).yml || echo "  File not found (optional)"
