@@ -15,25 +15,62 @@
     restore_dir: "{{ (backup_stacks | selectattr('name', 'equalto', restore_stack) | first).path }}"
     restore_paths: "{{ ['./configs/' + restore_service, './data/' + restore_service] if restore_service | default('') else ['.'] }}"
 
-- name: Download archives from S3
+# From S3, download only the one archive that will be restored: the newest one matching
+# restore_date, or the newest one overall without it (not every archive kept off-site).
+- name: Download the archive from S3
   when: restore_from_s3 | default(false) | bool
-  ansible.builtin.command: >
-    {{ backup_rclone_bin }} copy
-    {{ backup_s3_remote_name }}:{{ backup_s3_bucket }}/{{ backup_s3_path_prefix }}/{{ restore_stack }}/
-    {{ backup_base_dir }}/{{ restore_stack }}/
-    --include "*{{ restore_date | default('') }}*"
-  changed_when: true
+  vars:
+    restore_remote_dir: "{{ backup_s3_remote_name }}:{{ backup_s3_bucket }}/{{ backup_s3_path_prefix }}/{{ restore_stack }}/"
+  block:
+    - name: List matching off-site archives
+      ansible.builtin.command: >
+        {{ backup_rclone_bin }} lsf
+        {{ restore_remote_dir }}
+        --files-only --include "{{ restore_stack }}_*{{ restore_date | default('') }}*.tar.gz"
+      register: restore_remote_list
+      changed_when: false
+
+    - name: Pick the newest off-site archive
+      ansible.builtin.set_fact:
+        # Names end in _<YYYYmmddTHHMMSS>.tar.gz, so the newest sorts last.
+        restore_remote_archive: "{{ restore_remote_list.stdout_lines | select | sort | last | default('') }}"
+
+    - name: Fail if nothing matches off-site
+      ansible.builtin.fail:
+        msg: "No off-site archive matches {{ restore_stack }}_*{{ restore_date | default('') }}*.tar.gz in {{ restore_remote_dir }}"
+      when: not restore_remote_archive
+
+    - name: Download {{ restore_remote_archive }}
+      ansible.builtin.command: >
+        {{ backup_rclone_bin }} copyto
+        {{ restore_remote_dir }}{{ restore_remote_archive }}
+        {{ backup_base_dir }}/{{ restore_stack }}/{{ restore_remote_archive }}
+      changed_when: true
 
 - name: Find archives
   ansible.builtin.find:
     paths: "{{ backup_base_dir }}/{{ restore_stack }}"
     patterns: "{{ restore_stack }}_*{{ restore_date | default('') }}*.tar.gz"
   register: found_archives
+  when: not (restore_from_s3 | default(false) | bool)
 
-- name: Pick newest matching archive
+- name: Fail if no local archive matches
+  ansible.builtin.fail:
+    msg: >-
+      No archive matches {{ restore_stack }}_*{{ restore_date | default('') }}*.tar.gz
+      in {{ backup_base_dir }}/{{ restore_stack }} (add FROM_S3=true to fetch it from S3)
+  when:
+    - not (restore_from_s3 | default(false) | bool)
+    - found_archives.files | length == 0
+
+- name: Pick the archive to restore
   ansible.builtin.set_fact:
-    restore_archive: "{{ (found_archives.files | sort(attribute='mtime') | last).path }}"
-  failed_when: found_archives.files | length == 0
+    # From S3: exactly the archive just downloaded. Local: the newest by the timestamp
+    # in its name (mtime can change when a file is copied around).
+    restore_archive: >-
+      {{ (backup_base_dir ~ '/' ~ restore_stack ~ '/' ~ restore_remote_archive)
+         if restore_from_s3 | default(false) | bool
+         else (found_archives.files | map(attribute='path') | sort | last) }}
 
 - name: Show what would be restored
   when: restore_dry_run | default(false) | bool
