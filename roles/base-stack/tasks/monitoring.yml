@@ -29,6 +29,7 @@
       - src: loki.yml.j2
         dest: "{{ stack_config.config_path }}/loki/config.yml"
         enabled: "{{ 'loki' in services }}"
+        restart: loki  # e.g. the 30-day retention is only read at startup
       - src: alloy.config.alloy.j2
         dest: "{{ stack_config.config_path }}/alloy/config.alloy"
         enabled: "{{ 'alloy' in services }}"
