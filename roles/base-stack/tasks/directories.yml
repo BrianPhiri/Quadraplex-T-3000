@@ -52,7 +52,7 @@
     group: "{{ stack_group_id }}"
     mode: '0755'
   loop: [data, bookdrop]
-  when: "'grimmory' in stack_services and services.grimmory.enabled | default(true)"
+  when: "'grimmory' in services"
 
 - name: Create Grafana subdirectories
   file:

@@ -54,6 +54,7 @@
     { "matchDepNames": ["gotify"], "overridePackageName": "gotify/server" },
     { "matchDepNames": ["grafana"], "overridePackageName": "grafana/grafana" },
     { "matchDepNames": ["homeassistant"], "overridePackageName": "homeassistant/home-assistant" },
+    { "matchDepNames": ["homepage"], "overridePackageName": "ghcr.io/gethomepage/homepage" },
     { "matchDepNames": ["immich"], "overridePackageName": "ghcr.io/immich-app/immich-server" },
     { "matchDepNames": ["kitchenowl"], "overridePackageName": "tombursch/kitchenowl" },
     { "matchDepNames": ["karakeep"], "overridePackageName": "ghcr.io/karakeep-app/karakeep" },

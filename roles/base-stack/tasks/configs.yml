@@ -20,6 +20,16 @@
     group: "{{ stack_group_id }}"
     recurse: yes
 
+- name: Deploy Homepage configuration
+  template:
+    src: "configs/homepage/{{ item }}.j2"
+    dest: "{{ stack_config.data_path }}/homepage/{{ item }}"
+    owner: "{{ stack_user_id }}"
+    group: "{{ stack_group_id }}"
+    mode: '0644'
+  loop: [services.yaml, settings.yaml, widgets.yaml, bookmarks.yaml]
+  when: "'homepage' in services"
+
 - name: Deploy Glance dashboard configuration
   template:
     src: configs/glance.yml.j2
