@@ -29,7 +29,6 @@ utility_stack:
     grafana: "13.3.1"
     prometheus: "v3.16.0"
     uptime_kuma: "2.5.13"  # major upgrade from 1.23: see docs/UPTIME-KUMA-UPGRADE.md first
-    glance: "v0.8.8"
     homarr: "v2.17.1"
     cadvisor: "v0.61.1"
     node_exporter: "v1.12.1"
@@ -164,18 +163,8 @@ utility_services:
     removed_monitors:
       - Portracker   # ports.media.*, portracker removed
       - Homepage     # dash.media.*, replaced by Homarr
-  glance:
-    enabled: true
-    port: 8082
-    version: "{{ utility_stack.versions.glance | default('latest') }}"
-    networks:
-      - traefik_net
-    traefik:
-      enabled: true
-      host: "view"
-      domain: "{{ utility_stack.stack_domain }}"
-  # Trial next to Glance. Configured in its own UI (boards, apps, widgets live in /appdata);
-  # first visit creates the admin account. No Docker socket.
+  # The dashboard (dash.). Configured in its own UI (boards, apps, widgets live in /appdata);
+  # rebuild scripts are in the notes vault (Home Lab/Homarr board). No Docker socket.
   homarr:
     enabled: true
     version: "{{ utility_stack.versions.homarr | default('v2.17.1') }}"

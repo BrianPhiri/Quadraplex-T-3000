@@ -50,7 +50,6 @@
     { "matchDepNames": ["alloy"], "overridePackageName": "grafana/alloy" },
     { "matchDepNames": ["cadvisor"], "overridePackageName": "ghcr.io/google/cadvisor" },
     { "matchDepNames": ["flaresolverr"], "overridePackageName": "flaresolverr/flaresolverr" },
-    { "matchDepNames": ["glance"], "overridePackageName": "glanceapp/glance" },
     { "matchDepNames": ["gotify"], "overridePackageName": "gotify/server" },
     { "matchDepNames": ["grafana"], "overridePackageName": "grafana/grafana" },
     { "matchDepNames": ["homeassistant"], "overridePackageName": "homeassistant/home-assistant" },
