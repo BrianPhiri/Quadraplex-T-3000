@@ -99,10 +99,43 @@ gunzip -c /mnt/media/backups/postgres/sparkyfitness-db_<timestamp>.sql.gz \
 docker compose up -d sparkyfitness-server sparkyfitness-frontend
 ```
 
-For another Postgres container, it's the same with its container name and `POSTGRES_USER` /
-`POSTGRES_DB`. `make restore ... SERVICE=sparkyfitness` doesn't work for SparkyFitness (its
-containers are named `sparkyfitness-db/-server/-frontend`); restore its files with the manual
-`tar` command above instead.
+`make restore ... SERVICE=sparkyfitness` doesn't work for SparkyFitness (its containers are named
+`sparkyfitness-db/-server/-frontend`); restore its files with the manual `tar` command above
+instead.
+
+#### Immich
+
+Immich is **not** the same as SparkyFitness. Its schema uses the vector-search extension, and the
+dump resets `search_path` in a way that makes those parts fail to load. With `ON_ERROR_STOP=0` the
+load carries on anyway and leaves a half-restored database. Immich's own guide fixes this with a
+`sed` on the dump, so do the same. The dump is the only copy of Immich's database (its raw data
+folder isn't in the media archive), so follow these steps exactly. From `/opt/media-stack`:
+
+```bash
+# 1. Only the database runs: stop the server and machine learning, start the DB if it isn't up.
+docker compose stop immich_server immich_machine_learning
+docker compose up -d --no-deps immich_postgres
+
+# 2. Drop the database (the dump creates it again).
+docker exec immich_postgres dropdb -U immich --maintenance-db=postgres --if-exists immich
+
+# 3. Load the dump through Immich's search_path fix. "role ... already exists" errors at the top
+#    are expected.
+gunzip -c /mnt/media/backups/postgres/immich_postgres_<timestamp>.sql.gz \
+  | sed "s/SELECT pg_catalog.set_config('search_path', '', false);/SELECT pg_catalog.set_config('search_path', 'public, pg_catalog', true);/g" \
+  | docker exec -i immich_postgres psql -v ON_ERROR_STOP=0 -U immich -d postgres
+
+# 4. Start Immich again.
+docker compose up -d immich_server immich_machine_learning
+```
+
+Immich recommends loading into a fresh, empty data folder rather than dropping the database. To do
+that, stop `immich_postgres` too, move `data/immich/postgres` aside (keep it until the restore
+works), start only `immich_postgres` so it creates an empty folder, then skip step 2. The DB user
+and database are both `immich` (`services.immich.db` in `vars/stacks/media/base.yml`). Upstream
+guide: <https://docs.immich.app/administration/backup-and-restore/>.
+
+### MariaDB
 
 MariaDB (today only Grimmory's `grimmory-db`) is dumped too, to the same `postgres/` folder, but its
 raw data folder is still kept in the stack archive as well. To load a MariaDB dump instead, stop the
