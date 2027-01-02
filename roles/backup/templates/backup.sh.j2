@@ -134,7 +134,7 @@ backup_postgres() {
     else
       log "WARN postgres dump failed: $c"; pg_failed+=("$c")
     fi
-  done < <(docker ps --format '{% raw %}{{.Names}} {{.Image}}{% endraw %}' | awk '$2 ~ /postgres|mariadb/ {print $1}')
+  done < <(docker ps --format '{% raw %}{{.Names}} {{.Image}}{% endraw %}' | awk '$2 ~ /postgres|pgvector|mariadb/ {print $1}')
   [ -z "${pg_failed[*]-}" ] || FAILED+=("postgres: ${pg_failed[*]}")
 }
 
@@ -211,7 +211,7 @@ verify() {
   while read -r c; do
     if [ -n "${LISTINGS[postgres]+set}" ]; then verify_one postgres "$c" "$max_age_h"
     else log "FAIL postgres/$c: no dumps off-site"; VERIFY_FAILS+=("postgres/$c missing"); fi
-  done < <(docker ps --format '{% raw %}{{.Names}} {{.Image}}{% endraw %}' | awk '$2 ~ /postgres|mariadb/ {print $1}')
+  done < <(docker ps --format '{% raw %}{{.Names}} {{.Image}}{% endraw %}' | awk '$2 ~ /postgres|pgvector|mariadb/ {print $1}')
 
   if [ -n "${VERIFY_FAILS[*]-}" ]; then
     log "VERIFY FAILED: ${VERIFY_FAILS[*]}"; return 1

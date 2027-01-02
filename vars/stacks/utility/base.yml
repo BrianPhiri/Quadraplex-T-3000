@@ -158,6 +158,7 @@ utility_services:
       Speedtest: "https://speed.{{ domain }}"
       Karakeep: "https://keep.{{ domain }}/api/health"
       Grimmory: "https://library.{{ domain }}/api/v1/healthcheck"
+      BookOrbit: "https://bookorbit.{{ domain }}/api/v1/health"
       Immich: "https://immich.{{ domain }}/api/server/ping"
       Homarr: "https://dash.{{ domain }}/api/health/live"
     # Deleted from Kuma on deploy (by name), for monitors of apps that are gone

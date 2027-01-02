@@ -8,7 +8,8 @@ kavita:
     - TZ={{ stack_config.timezone }}
   volumes:
     - {{ stack_config.config_path }}/kavita:/config
-    - {{ stack_config.media_path }}/books:/data
+    - {{ stack_config.media_path }}/comics:/data  # first library, its DB stores this path
+    - {{ stack_config.media_path }}/books:/books
 {% if services.kavita.port is defined %}
   ports:
     - "{{ services.kavita.port }}:5000"
