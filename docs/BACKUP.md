@@ -139,11 +139,11 @@ guide: <https://docs.immich.app/administration/backup-and-restore/>.
 
 ### MariaDB
 
-MariaDB (today only Grimmory's `grimmory-db`) is dumped too, to the same `postgres/` folder, but its
+Any MariaDB container (none today) is dumped too, to the same `postgres/` folder, but its
 raw data folder is still kept in the stack archive as well. To load a MariaDB dump instead, stop the
 app, then:
 
 ```bash
-gunzip -c /mnt/media/backups/postgres/grimmory-db_<timestamp>.sql.gz \
-  | docker exec -i grimmory-db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot'
+gunzip -c /mnt/media/backups/postgres/<container>_<timestamp>.sql.gz \
+  | docker exec -i <container> sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot'
 ```

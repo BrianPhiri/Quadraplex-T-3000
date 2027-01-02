@@ -1,6 +1,6 @@
 # https://github.com/bookorbit/bookorbit - ebook/comic/audiobook library, from upstream's docker-compose.yml.
-# Books, comics and audiobooks are mounted read-only while trialling it next to Kavita, Grimmory and
-# Audiobookshelf, so it can't rename, move or write metadata into files they use.
+# Books, comics and audiobooks are mounted read-only because Kavita and
+# Audiobookshelf use the same files, so it can't rename, move or write metadata into files they use.
 {% set bo = services.bookorbit %}
 bookorbit-db:
   image: docker.io/pgvector/pgvector:{{ bo.db_version }}

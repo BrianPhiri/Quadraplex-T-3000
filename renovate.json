@@ -57,8 +57,6 @@
     { "matchDepNames": ["immich"], "overridePackageName": "ghcr.io/immich-app/immich-server" },
     { "matchDepNames": ["kitchenowl"], "overridePackageName": "tombursch/kitchenowl" },
     { "matchDepNames": ["karakeep"], "overridePackageName": "ghcr.io/karakeep-app/karakeep" },
-    { "matchDepNames": ["grimmory"], "overridePackageName": "grimmory/grimmory" },
-    { "matchDepNames": ["grimmory_db"], "overridePackageName": "mariadb", "allowedVersions": "<11.9" },
     { "matchDepNames": ["bookorbit"], "overridePackageName": "ghcr.io/bookorbit/bookorbit" },
     { "matchDepNames": ["bookorbit_db"], "overridePackageName": "pgvector/pgvector" },
     {
