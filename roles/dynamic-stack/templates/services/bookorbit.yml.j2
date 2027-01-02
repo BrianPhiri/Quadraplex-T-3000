@@ -1,0 +1,84 @@
+# https://github.com/bookorbit/bookorbit - ebook/comic/audiobook library, from upstream's docker-compose.yml.
+# Books, comics and audiobooks are mounted read-only while trialling it next to Kavita, Grimmory and
+# Audiobookshelf, so it can't rename, move or write metadata into files they use.
+{% set bo = services.bookorbit %}
+bookorbit-db:
+  image: docker.io/pgvector/pgvector:{{ bo.db_version }}
+  container_name: bookorbit-db
+  restart: unless-stopped
+  environment:
+    - POSTGRES_USER=bookorbit
+    - POSTGRES_PASSWORD=${BOOKORBIT_DB_PASSWORD}
+    - POSTGRES_DB=bookorbit
+    - PGDATA=/var/lib/postgresql/data/pgdata
+  volumes:
+    - {{ stack_config.data_path }}/bookorbit/postgres:/var/lib/postgresql/data
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U bookorbit -d bookorbit"]
+    interval: 10s
+    timeout: 5s
+    retries: 10
+    start_period: 30s
+{% if bo.networks is defined %}
+  networks:
+{% for network in bo.networks %}
+    - {{ network }}
+{% endfor %}
+{% endif %}
+
+bookorbit:
+  image: ghcr.io/bookorbit/bookorbit:{{ bo.version }}
+  container_name: bookorbit
+  restart: unless-stopped
+  depends_on:
+    bookorbit-db:
+      condition: service_healthy
+  environment:
+    - PUID={{ stack_config.user_id }}
+    - PGID={{ stack_config.group_id }}
+    - TZ={{ stack_config.timezone }}
+    - POSTGRES_HOST=bookorbit-db
+    - POSTGRES_USER=bookorbit
+    - POSTGRES_PASSWORD=${BOOKORBIT_DB_PASSWORD}
+    - POSTGRES_DB=bookorbit
+    - JWT_SECRET=${BOOKORBIT_JWT_SECRET}
+    - SETUP_BOOTSTRAP_TOKEN=${BOOKORBIT_SETUP_TOKEN}
+    - APP_URL=https://{{ bo.traefik.host }}.{{ bo.traefik.domain }}
+  volumes:
+    - {{ stack_config.data_path }}/bookorbit/app:/data
+    - {{ stack_config.media_path }}/books:/books:ro
+    - {{ stack_config.media_path }}/comics:/comics:ro
+    - {{ stack_config.media_path }}/audiobooks:/audiobooks:ro
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  cap_add:
+    - CHOWN
+    - DAC_OVERRIDE
+    - FOWNER
+    - SETGID
+    - SETUID
+  security_opt:
+    - no-new-privileges:true
+  stop_grace_period: 30s
+{% if bo.traefik.enabled | default(false) %}
+  labels:
+    - traefik.enable=true
+    - traefik.http.routers.bookorbit.rule=Host(`{{ bo.traefik.host }}.{{ bo.traefik.domain }}`)
+    - traefik.http.routers.bookorbit.entrypoints=https
+    - traefik.http.routers.bookorbit.tls=true
+    - traefik.http.routers.bookorbit-http.rule=Host(`{{ bo.traefik.host }}.{{ bo.traefik.domain }}`)
+    - traefik.http.routers.bookorbit-http.entrypoints=http
+    - traefik.http.routers.bookorbit-http.middlewares=redirect-to-https
+    - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
+    - traefik.http.services.bookorbit.loadbalancer.server.port=3000
+    - traefik.http.services.bookorbit.loadbalancer.server.scheme=http
+{% endif %}
+{% if bo.networks is defined %}
+  networks:
+{% for network in bo.networks %}
+    - {{ network }}
+{% endfor %}
+{% endif %}

@@ -59,6 +59,8 @@
     { "matchDepNames": ["karakeep"], "overridePackageName": "ghcr.io/karakeep-app/karakeep" },
     { "matchDepNames": ["grimmory"], "overridePackageName": "grimmory/grimmory" },
     { "matchDepNames": ["grimmory_db"], "overridePackageName": "mariadb", "allowedVersions": "<11.9" },
+    { "matchDepNames": ["bookorbit"], "overridePackageName": "ghcr.io/bookorbit/bookorbit" },
+    { "matchDepNames": ["bookorbit_db"], "overridePackageName": "pgvector/pgvector" },
     {
       "description": "Meilisearch follows Karakeep's own pin (index format changes between versions)",
       "matchDepNames": ["karakeep_meilisearch"],

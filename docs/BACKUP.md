@@ -72,7 +72,7 @@ Manual restore without Ansible: stop the container or stack, then
 
 ### Postgres
 
-Stack archives don't hold Postgres data folders (today SparkyFitness's and Immich's), so restoring a
+Stack archives don't hold Postgres data folders (today SparkyFitness's, Immich's and BookOrbit's), so restoring a
 stack does **not** bring its database back:
 
 - On a new box, the database container starts with an empty data folder.

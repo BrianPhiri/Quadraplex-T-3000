@@ -12,7 +12,7 @@ lazylibrarian:
   volumes:
     - {{ stack_config.config_path }}/lazylibrarian:/config
     - {{ stack_config.downloads_path }}:/downloads
-    - {{ stack_config.media_path }}/books:/books
+    - {{ stack_config.media_path }}/books:/books/ebooks  # in-container path kept: its DB stores it
     - {{ stack_config.media_path }}/audiobooks:/audiobooks
 {% if services.lazylibrarian.log_driver is defined %}
   logging:

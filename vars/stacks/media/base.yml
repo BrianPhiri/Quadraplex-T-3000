@@ -47,6 +47,8 @@ media_stack:
     flaresolverr: "v3.5.2"
     grimmory: "v3.7.0"
     grimmory_db: "11.8.10"
+    bookorbit: "3.14.0"
+    bookorbit_db: "1.0.0-pg18-trixie"
 
 # Service configuration
 media_services:
@@ -234,6 +236,21 @@ media_services:
       enabled: true
       host: "library"
       domain: "{{ domain }}"
+  # Trial next to Kavita and Grimmory (books mounted read-only; see the template).
+  bookorbit:
+    enabled: true
+    version: "{{ media_stack.versions.bookorbit | default('3.14.0') }}"
+    db_version: "{{ media_stack.versions.bookorbit_db | default('1.0.0-pg18-trixie') }}"
+    secrets:
+      BOOKORBIT_DB_PASSWORD: "{{ vault_bookorbit_db_password }}"
+      BOOKORBIT_JWT_SECRET: "{{ vault_bookorbit_jwt_secret }}"
+      BOOKORBIT_SETUP_TOKEN: "{{ vault_bookorbit_setup_token }}"  # asked for once, when creating the admin account
+    networks:
+      - traefik_net
+    traefik:
+      enabled: true
+      host: "bookorbit"
+      domain: "{{ domain }}"
   lazylibrarian:
     enabled: true
     version: "{{ media_stack.versions.lazylibrarian | default('latest') }}"
@@ -254,7 +271,7 @@ media_services:
       GENERAL:
         ebook_dir: /books/ebooks
         audio_dir: /audiobooks
-        download_dir: /downloads
+        download_dir: /downloads/books
       WEBSERVER:
         http_proxy: "True"  # honour Traefik's X-Forwarded-Proto so redirects stay https
       LOGGING:
@@ -267,6 +284,7 @@ media_services:
         qbittorrent_user: brian
         qbittorrent_pass: "{{ vault_qbittorrent_password }}"
         qbittorrent_label: books
+        qbittorrent_dir: /downloads/books
       POSTPROCESS:
         audiobook_dest_folder: $Author/$Title
   profilarr:

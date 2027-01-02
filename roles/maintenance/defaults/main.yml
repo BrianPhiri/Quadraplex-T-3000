@@ -5,7 +5,7 @@ maintenance_report_dir: /var/log/quadraplex-maintenance
 maintenance_report_retention_days: 90
 
 maintenance_media_config: /opt/media-stack/configs
-maintenance_scan_dirs: [/mnt/media/downloads, /mnt/media/movies, /mnt/media/tv, /mnt/media/books, /mnt/media/audiobooks]
+maintenance_scan_dirs: [/mnt/media/downloads, /mnt/media/movies, /mnt/media/tv, /mnt/media/books, /mnt/media/comics, /mnt/media/audiobooks]
 maintenance_risky_extensions: [exe, scr, bat, cmd, com, msi, lnk, vbs, js, jar, ps1, dll, apk, hta, sh]
 
 maintenance_disk_warn_pct: 85

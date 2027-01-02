@@ -1,5 +1,5 @@
 # https://github.com/grimmory-tools/grimmory - ebook/comic/audiobook library (BookLore fork).
-# The books folder is mounted read-only while trialling it next to Kavita, so it can't rename,
+# Books and comics are mounted read-only while trialling it next to Kavita, so it can't rename,
 # move or write metadata into files Kavita and LazyLibrarian use. New books: drop them in bookdrop.
 {% set g = services.grimmory %}
 grimmory-db:
@@ -47,6 +47,7 @@ grimmory:
     - {{ stack_config.data_path }}/grimmory/data:/app/data
     - {{ stack_config.data_path }}/grimmory/bookdrop:/bookdrop
     - {{ stack_config.media_path }}/books:/books:ro
+    - {{ stack_config.media_path }}/comics:/comics:ro
   healthcheck:
     test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:6060/api/v1/healthcheck"]
     interval: 60s

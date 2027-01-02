@@ -8,7 +8,7 @@ mylar:
     - TZ={{ stack_config.timezone }}
   volumes:
     - {{ stack_config.config_path }}/mylar:/config
-    - {{ stack_config.media_path }}/books:/comics
+    - {{ stack_config.media_path }}/comics:/comics
     - {{ stack_config.downloads_path }}:/downloads
 {% if services.mylar.port is defined %}
   ports:
