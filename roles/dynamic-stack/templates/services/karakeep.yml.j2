@@ -41,8 +41,7 @@ karakeep:
 {% endif %}
 
 karakeep-chrome:
-  # ponytail: upstream only publishes the floating "release" tag for this image; pin by digest if it ever breaks.
-  image: ghcr.io/karakeep-app/karakeep-chrome:release
+  image: ghcr.io/karakeep-app/karakeep-chrome:{{ k.chrome_version }}
   container_name: karakeep-chrome
   restart: unless-stopped
   init: true

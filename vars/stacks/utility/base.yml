@@ -34,7 +34,7 @@ utility_stack:
   versions:
     grafana: "13.3.1"
     prometheus: "v3.16.0"
-    uptime_kuma: "2.5.13"  # major upgrade from 1.23: see docs/UPTIME-KUMA-UPGRADE.md first
+    uptime_kuma: "2.5.14"  # major upgrade from 1.23: see docs/UPTIME-KUMA-UPGRADE.md first
     homarr: "v2.17.1"
     cadvisor: "v0.61.1"
     node_exporter: "v1.12.1"
@@ -48,14 +48,15 @@ utility_stack:
     gotify: "3.2.0"
     sparkyfitness: "v1.14.1"
     sparkyfitness_db: "18.3-alpine"
-    netmap: "v1.8.3"
+    netmap: "v1.8.5"
     karakeep: "0.36.0"
     karakeep_meilisearch: "v1.55.0"  # Karakeep's tested pin; Renovate leaves it alone
+    karakeep_chrome: "159.0.8154.112-r3"  # Chrome version + image revision
     upsnap: "5.7.7"
     netalertx: "26.12.0"
     vaultwarden: "1.38.0"
     adguard_exporter: "v1.2.3"
-    speedtest_tracker: "v1.16.1-ls190"
+    speedtest_tracker: "v1.19.0-ls192"
     scrutiny: "v0.11.0-omnibus"
 
 
@@ -258,6 +259,7 @@ utility_services:
     enabled: true
     version: "{{ utility_stack.versions.karakeep | default('0.36.0') }}"
     meilisearch_version: "{{ utility_stack.versions.karakeep_meilisearch | default('v1.55.0') }}"
+    chrome_version: "{{ utility_stack.versions.karakeep_chrome | default('159.0.8154.112-r3') }}"
     # Account created 2026-12-29; set "false" temporarily to add another user.
     disable_signups: "true"
     secrets:
@@ -273,7 +275,7 @@ utility_services:
     enabled: true
     # https://github.com/xoriin/NetMap - all-in-one image (nginx + FastAPI + nmap), SQLite in /app/data.
     # Host network + NET_RAW (template) for MAC discovery; syslog receiver off.
-    version: "{{ utility_stack.versions.netmap | default('v1.8.3') }}"
+    version: "{{ utility_stack.versions.netmap | default('v1.8.5') }}"
     app_port: 8090
     secrets:
       NETMAP_SECRET_KEY: "{{ vault_netmap_secret_key }}"
@@ -302,7 +304,7 @@ utility_services:
   speedtest_tracker:
     enabled: true
     # Internet speed history. First login: admin@example.com / password, change it straight away.
-    version: "{{ utility_stack.versions.speedtest_tracker | default('v1.16.1-ls190') }}"
+    version: "{{ utility_stack.versions.speedtest_tracker | default('v1.19.0-ls192') }}"
     schedule: "0 */4 * * *"   # every 4 hours
     keep_days: 365
     secrets:
