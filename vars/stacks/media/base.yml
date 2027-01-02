@@ -45,8 +45,6 @@ media_stack:
     profilarr: "2.3.1"
     qui: "v1.40.0"
     flaresolverr: "v3.5.2"
-    grimmory: "v3.7.0"
-    grimmory_db: "11.8.10"
     bookorbit: "3.14.0"
     bookorbit_db: "1.0.0-pg18-trixie"
 
@@ -222,21 +220,7 @@ media_services:
       enabled: true
       host: "audiobooks"
       domain: "{{ domain }}"
-  # Trial next to Kavita (books mounted read-only; see the template).
-  grimmory:
-    enabled: true
-    version: "{{ media_stack.versions.grimmory | default('v3.7.0') }}"
-    db_version: "{{ media_stack.versions.grimmory_db | default('11.8.10') }}"
-    secrets:
-      GRIMMORY_DB_PASSWORD: "{{ vault_grimmory_db_password }}"
-      GRIMMORY_DB_ROOT_PASSWORD: "{{ vault_grimmory_db_root_password }}"
-    networks:
-      - traefik_net
-    traefik:
-      enabled: true
-      host: "library"
-      domain: "{{ domain }}"
-  # Trial next to Kavita and Grimmory (books mounted read-only; see the template).
+  # Runs next to Kavita (books mounted read-only; see the template).
   bookorbit:
     enabled: true
     version: "{{ media_stack.versions.bookorbit | default('3.14.0') }}"

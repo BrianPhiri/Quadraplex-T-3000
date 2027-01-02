@@ -157,7 +157,6 @@ utility_services:
       Vaultwarden: "https://vault.{{ domain }}/alive"
       Speedtest: "https://speed.{{ domain }}"
       Karakeep: "https://keep.{{ domain }}/api/health"
-      Grimmory: "https://library.{{ domain }}/api/v1/healthcheck"
       BookOrbit: "https://bookorbit.{{ domain }}/api/v1/health"
       Immich: "https://immich.{{ domain }}/api/server/ping"
       Homarr: "https://dash.{{ domain }}/api/health/live"
@@ -166,6 +165,7 @@ utility_services:
       - Portracker   # ports.media.*, portracker removed
       - Homepage     # dash.media.*, replaced by Homarr
       - OpenGym      # gym.media.*, replaced by SparkyFitness
+      - Grimmory     # library.media.*, replaced by BookOrbit
   # The dashboard (dash.). Configured in its own UI (boards, apps, widgets live in /appdata);
   # rebuild scripts are in the notes vault (Home Lab/Homarr board). No Docker socket.
   homarr:

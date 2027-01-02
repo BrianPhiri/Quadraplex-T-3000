@@ -43,17 +43,6 @@
   loop: "{{ stack_services }}"
   when: services[item].enabled | default(true)
 
-# Grimmory runs as USER_ID; Docker would create these bind-mount dirs as root.
-- name: Create Grimmory subdirectories
-  file:
-    path: "{{ stack_config.data_path }}/grimmory/{{ item }}"
-    state: directory
-    owner: "{{ stack_user_id }}"
-    group: "{{ stack_group_id }}"
-    mode: '0755'
-  loop: [data, bookdrop]
-  when: "'grimmory' in services"
-
 - name: Create Grafana subdirectories
   file:
     path: "{{ stack_config.data_path }}/grafana/{{ item }}"
